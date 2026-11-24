@@ -1,7 +1,7 @@
 // Client REST du module Incidents (incidents) — session ENT, même origine.
 // Migration AngularJS -> React (CCTP 51C) : lecture des incidents et des punitions/sanctions.
 
-import { protagonistesLabel } from './utils';
+import { partenaireLabel, protagonistesLabel } from './utils';
 import { AbsenceInfo, AudienceHit, PunishmentForm, RawPunishment, createBody, fieldsSummary, processBody, updateBody } from './punishments';
 
 function xsrfHeader(): Record<string, string> {
@@ -81,7 +81,7 @@ export const getIncidents = async (structureId: string, startDate: string, endDa
     processed: Boolean(i.processed),
     typeLabel: i.incident_type?.label ?? '',
     placeLabel: i.place?.label ?? '',
-    partnerLabel: i.partner?.label ?? '',
+    partnerLabel: partenaireLabel(i.partner?.label),
     seriousnessLabel: i.seriousness?.label ?? '',
     protagonistes: protagonistesLabel(i.protagonists ?? []),
     raw: i,

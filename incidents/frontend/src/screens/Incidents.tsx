@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 
 import { api } from '../api';
-import { dateFr, heure, incidentPrefill, IncidentPrefill, ouiNon, schoolYear } from '../utils';
+import { dateFr, heure, incidentPrefill, IncidentPrefill, ouiNon, partenaireLabel, schoolYear } from '../utils';
 import { Pager } from '../components/Pager';
 import { QueryErrors } from '../components/QueryErrors';
 import { StudentSearch } from '../components/StudentSearch';
@@ -301,7 +301,7 @@ function IncidentForm({ structureId, ownerId, prefill, onDone, onCancel }: { str
           <label htmlFor="new-inc-partner" className="form-label">{t('incidents.partner', { defaultValue: 'Partenaire' })}</label>
           <select id="new-inc-partner" className="form-select" value={partnerId} onChange={(e) => setPartnerId(e.target.value)} required>
             <option value="">—</option>
-            {(partnersQuery.data ?? []).map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
+            {(partnersQuery.data ?? []).map((x) => <option key={x.id} value={x.id}>{partenaireLabel(x.label) || '—'}</option>)}
           </select>
         </div>
       </div>

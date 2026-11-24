@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { dateFr, heure, ouiNon, incidentPrefill, protagonistesLabel, schoolYear, todayIso } from './utils';
+import { dateFr, heure, ouiNon, incidentPrefill, partenaireLabel, protagonistesLabel, schoolYear, todayIso } from './utils';
 
 describe('dateFr', () => {
   it('convertit une date backend en jj/mm/aaaa', () => {
@@ -65,5 +65,18 @@ describe('incidentPrefill', () => {
   it('renvoie null sans élève', () => {
     expect(p('date=2026-10-23')).toBeNull();
     expect(p('student=~x')).toBeNull();
+  });
+});
+
+describe('partenaireLabel', () => {
+  it('masque la valeur par défaut « empty »', () => {
+    expect(partenaireLabel('empty')).toBe('');
+  });
+  it('conserve un vrai partenaire, ex. « Police municipale »', () => {
+    expect(partenaireLabel('Police municipale')).toBe('Police municipale');
+  });
+  it('gère une valeur absente', () => {
+    expect(partenaireLabel(undefined)).toBe('');
+    expect(partenaireLabel(null)).toBe('');
   });
 });

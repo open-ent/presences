@@ -90,7 +90,7 @@
                         id="selectPartner"
                         data-ng-change="vm.changeSelect(vm.incidentForm.partner, 'selectPartner')"
                         data-ng-model="vm.incidentForm.partner"
-                        ng-options="lang.translate(partner.label) for partner in vm.incidentParameterType.partner track by partner.id"
+                        ng-options="(partner.label === 'empty' ? '—' : lang.translate(partner.label)) for partner in vm.incidentParameterType.partner track by partner.id"
                         options-disabled="partner.hidden for partner in vm.incidentParameterType.partner">
                     <option value="">[[lang.translate('empty')]]</option>
                 </select>

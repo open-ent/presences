@@ -67,3 +67,8 @@ export function incidentPrefill(params: URLSearchParams): IncidentPrefill | null
     time: time && /^\d{2}:\d{2}$/.test(time) ? time : undefined,
   };
 }
+
+/** Libellé d'un partenaire : la valeur par défaut « empty » (migration SQL) devient vide, affichée « — ». */
+export function partenaireLabel(label?: string | null): string {
+  return label && label !== 'empty' ? label : '';
+}
