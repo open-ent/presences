@@ -1,6 +1,7 @@
 package fr.openent.presences.controller;
 
 import fr.openent.presences.constants.Actions;
+import fr.openent.presences.security.DisciplineReadRight;
 import fr.openent.presences.security.Manage;
 import fr.openent.presences.security.presence.CreatePresenceRight;
 import fr.openent.presences.service.DisciplineService;
@@ -26,7 +27,7 @@ public class DisciplineController extends ControllerHelper {
 
     @Get("/disciplines")
     @ApiDoc("Get disciplines")
-    @ResourceFilter(CreatePresenceRight.class)
+    @ResourceFilter(DisciplineReadRight.class)
     @SecuredAction(value = "", type = ActionType.RESOURCE)
     public void get(final HttpServerRequest request) {
         String structureId = request.getParam("structureId");
