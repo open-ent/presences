@@ -1,7 +1,6 @@
 package fr.openent.incidents.controller;
 
-import fr.openent.incidents.security.IncidentSettingsReadRight;
-import fr.openent.incidents.security.ManageIncidentRight;
+import fr.openent.incidents.security.ReadIncidentRight;
 import fr.openent.incidents.service.PunishmentCategoryService;
 import fr.openent.incidents.service.impl.DefaultPunishmentCategoryService;
 import fr.wseduc.rs.ApiDoc;
@@ -24,7 +23,7 @@ public class PunishmentCategoryController extends ControllerHelper {
 
     @Get("/punishments/category")
     @ApiDoc("Retreive punishments categories")
-    @ResourceFilter(IncidentSettingsReadRight.class)
+    @ResourceFilter(ReadIncidentRight.class)
     @SecuredAction(value = "", type = ActionType.RESOURCE)
     public void get(final HttpServerRequest request) {
         punishmentCategoryService.get(DefaultResponseHandler.arrayResponseHandler(request));
