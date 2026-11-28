@@ -17,7 +17,7 @@ public class UserInStructure implements ResourcesProvider {
         // Le super-admin plateforme n'est pas forcément rattaché à l'établissement consulté ;
         // sans ce contournement, le dashboard Pilotage lui est inaccessible.
         handler.handle(user.isADMC()
-                || (user.getStructures().contains(structure)
+                || (fr.openent.presences.common.helper.WorkflowHelper.hasStructure(user, structure)
                     && WorkflowActionsCouple.STATISTICS_PRESENCES_MANAGE.hasRight(user)));
     }
 }

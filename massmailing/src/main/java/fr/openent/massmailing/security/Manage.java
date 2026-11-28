@@ -23,7 +23,7 @@ public class Manage implements ResourcesProvider {
                 if (!body.containsKey("structure_id")) {
                     handler.handle(false);
                 } else {
-                    handler.handle(WorkflowHelper.hasRight(user, WorkflowActions.MANAGE.toString()) && user.getStructures().contains(body.getString("structure_id")));
+                    handler.handle(WorkflowHelper.hasRight(user, WorkflowActions.MANAGE.toString()) && fr.openent.presences.common.helper.WorkflowHelper.hasStructure(user, body.getString("structure_id")));
                 }
             });
         } else {

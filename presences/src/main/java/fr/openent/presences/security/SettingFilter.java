@@ -12,6 +12,6 @@ public class SettingFilter implements ResourcesProvider {
     @Override
     public void authorize(HttpServerRequest httpServerRequest, Binding binding, UserInfos userInfos, Handler<Boolean> handler) {
         String structureId = httpServerRequest.getParam("id");
-        handler.handle(userInfos.getStructures().contains(structureId) && WorkflowHelper.hasRight(userInfos, WorkflowActions.MANAGE.toString()));
+        handler.handle(fr.openent.presences.common.helper.WorkflowHelper.hasStructure(userInfos, structureId) && WorkflowHelper.hasRight(userInfos, WorkflowActions.MANAGE.toString()));
     }
 }

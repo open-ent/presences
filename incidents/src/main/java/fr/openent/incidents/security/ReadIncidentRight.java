@@ -18,7 +18,7 @@ public class ReadIncidentRight implements ResourcesProvider {
         // l'établissement consulté ; sans ce contournement, le dashboard Pilotage lui est
         // inaccessible pour tout établissement hors de son propre rattachement.
         handler.handle(user.isADMC() ||
-                (user.getStructures().contains(structure) &&
+                (fr.openent.presences.common.helper.WorkflowHelper.hasStructure(user, structure) &&
                         WorkflowHelper.hasRight(user, WorkflowActions.READ_INCIDENT.toString())));
     }
 }

@@ -16,6 +16,6 @@ public class UserInStructure implements ResourcesProvider {
             handler.handle(false);
             return;
         }
-        handler.handle(user.getStructures().contains(structureId));
+        handler.handle(fr.openent.presences.common.helper.WorkflowHelper.hasStructure(user, structureId));
     }
 }

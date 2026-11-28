@@ -23,7 +23,7 @@ public class NotificationSettingsFilter implements ResourcesProvider {
             return;
         }
         String structureId = request.getParam("id");
-        handler.handle(userInfos.getStructures().contains(structureId)
+        handler.handle(fr.openent.presences.common.helper.WorkflowHelper.hasStructure(userInfos, structureId)
                 && WorkflowHelper.hasRight(userInfos, WorkflowActions.MANAGE.toString()));
     }
 }

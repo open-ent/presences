@@ -17,7 +17,7 @@ public class UserInStructure implements ResourcesProvider {
     }
 
     private static boolean isInStructure(String structureId, UserInfos userInfos) {
-        return userInfos != null && userInfos.getStructures().contains(structureId);
+        return userInfos != null && fr.openent.presences.common.helper.WorkflowHelper.hasStructure(userInfos, structureId);
     }
 
 

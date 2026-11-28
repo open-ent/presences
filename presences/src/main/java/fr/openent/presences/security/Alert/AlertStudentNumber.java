@@ -12,7 +12,7 @@ public class AlertStudentNumber implements ResourcesProvider {
     @Override
     public void authorize(HttpServerRequest httpServerRequest, Binding binding, UserInfos userInfos, Handler<Boolean> handler) {
         String structureId = httpServerRequest.getParam("id");
-        handler.handle(userInfos.getStructures().contains(structureId) &&
+        handler.handle(fr.openent.presences.common.helper.WorkflowHelper.hasStructure(userInfos, structureId) &&
                 WorkflowHelper.hasRight(userInfos, WorkflowActions.ALERT_STUDENT_NUMBER.toString()));
     }
 }

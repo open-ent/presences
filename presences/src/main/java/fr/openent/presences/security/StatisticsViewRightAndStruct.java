@@ -14,7 +14,7 @@ public class StatisticsViewRightAndStruct implements ResourcesProvider {
         String structure = request.getParam(Field.STRUCTURE);
 
         handler.handle(
-                user.getStructures().contains(structure) &&
+                fr.openent.presences.common.helper.WorkflowHelper.hasStructure(user, structure) &&
                         WorkflowActionsCouple.VIEW_STATISTICS.hasRight(user)
         );
     }
