@@ -11,6 +11,6 @@ import org.entcore.common.user.UserInfos;
 public class ForgottenNotebookManageRight implements ResourcesProvider {
     @Override
     public void authorize(HttpServerRequest httpServerRequest, Binding binding, UserInfos userInfos, Handler<Boolean> handler) {
-        handler.handle(WorkflowHelper.hasRight(userInfos, WorkflowActions.MANAGE_FORGOTTEN_NOTEBOOK.toString()));
+        handler.handle(WorkflowHelper.hasRightStrict(userInfos, WorkflowActions.MANAGE_FORGOTTEN_NOTEBOOK.toString()));
     }
 }

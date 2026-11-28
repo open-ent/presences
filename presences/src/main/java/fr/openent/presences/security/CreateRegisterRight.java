@@ -11,6 +11,6 @@ import org.entcore.common.user.UserInfos;
 public class CreateRegisterRight implements ResourcesProvider {
     @Override
     public void authorize(HttpServerRequest request, Binding binding, UserInfos user, Handler<Boolean> handler) {
-        handler.handle(WorkflowHelper.hasRight(user, WorkflowActions.CREATE_REGISTER.toString()));
+        handler.handle(WorkflowHelper.hasRightStrict(user, WorkflowActions.CREATE_REGISTER.toString()));
     }
 }

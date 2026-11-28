@@ -13,8 +13,8 @@ public class CreatePresenceRight implements ResourcesProvider {
     @Override
     public void authorize(HttpServerRequest request, Binding binding, UserInfos user, Handler<Boolean> handler) {
         String structure = request.getParam(Field.STRUCTUREID);
-        handler.handle(fr.openent.presences.common.helper.WorkflowHelper.hasStructure(user, structure) &&
-                WorkflowHelper.hasRight(user, WorkflowActions.CREATE_PRESENCE.toString()));
+        handler.handle(fr.openent.presences.common.helper.WorkflowHelper.hasStructureStrict(user, structure) &&
+                WorkflowHelper.hasRightStrict(user, WorkflowActions.CREATE_PRESENCE.toString()));
     }
 }
 

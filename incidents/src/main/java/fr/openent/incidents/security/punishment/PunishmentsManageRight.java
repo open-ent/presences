@@ -13,8 +13,8 @@ public class PunishmentsManageRight implements ResourcesProvider {
     public void authorize(HttpServerRequest httpServerRequest, Binding binding, UserInfos user, Handler<Boolean> handler) {
 
         handler.handle(
-                WorkflowHelper.hasRight(user, WorkflowActions.PUNISHMENT_CREATE.toString()) ||
-                WorkflowHelper.hasRight(user, WorkflowActions.SANCTION_CREATE.toString())
+                WorkflowHelper.hasRightStrict(user, WorkflowActions.PUNISHMENT_CREATE.toString()) ||
+                WorkflowHelper.hasRightStrict(user, WorkflowActions.SANCTION_CREATE.toString())
         );
     }
 }

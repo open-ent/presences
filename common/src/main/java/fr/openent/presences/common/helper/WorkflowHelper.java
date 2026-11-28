@@ -16,13 +16,24 @@ public class WorkflowHelper {
 
     /** Vrai si l'usager est rattaché à l'établissement, ou s'il est super-administrateur (qui accède à tous). */
     public static boolean hasStructure(UserInfos user, String structureId) {
-        return isSuperAdmin(user) || (user != null && user.getStructures() != null && user.getStructures().contains(structureId));
+        return isSuperAdmin(user) || hasStructureStrict(user, structureId);
     }
 
+    /** Vrai seulement si l'usager est réellement rattaché à l'établissement (le super-administrateur ne l'est à aucun). */
+    public static boolean hasStructureStrict(UserInfos user, String structureId) {
+        return user != null && user.getStructures() != null && user.getStructures().contains(structureId);
+    }
+
+    /**
+     * Droit de lecture ou de paramétrage : le super-administrateur l'a toujours. Pour les droits d'AGIR comme un enseignant ou la vie
+     * scolaire (faire l'appel, saisir une absence, un incident, une punition), utiliser {@link #hasRightStrict}.
+     */
     public static boolean hasRight(UserInfos user, String action) {
-        if (isSuperAdmin(user)) {
-            return true;
-        }
+        return isSuperAdmin(user) || hasRightStrict(user, action);
+    }
+
+    /** Droit porté réellement par un rôle de l'usager : le statut de super-administrateur ne suffit pas. */
+    public static boolean hasRightStrict(UserInfos user, String action) {
         List<UserInfos.Action> actions = user.getAuthorizedActions();
         for (UserInfos.Action userAction : actions) {
             if (action.equals(userAction.getDisplayName())) {

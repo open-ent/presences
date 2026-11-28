@@ -11,6 +11,7 @@ import fr.openent.presences.export.AbsencesCSVExport;
 import fr.openent.presences.security.AbsenceRight;
 import fr.openent.presences.security.CreateEventRight;
 import fr.openent.presences.security.Manage;
+import fr.openent.presences.security.ManageAbsence;
 import fr.openent.presences.service.*;
 import fr.wseduc.rs.*;
 import fr.wseduc.security.ActionType;
@@ -53,7 +54,7 @@ public class AbsenceController extends ControllerHelper {
 
     @Get("/absence/:id")
     @ApiDoc("Get absence from id")
-    @ResourceFilter(Manage.class)
+    @ResourceFilter(ManageAbsence.class)
     @SecuredAction(value = "", type = ActionType.RESOURCE)
     public void getAbsenceId(final HttpServerRequest request) {
         if (!request.params().contains("id")) {
@@ -100,7 +101,7 @@ public class AbsenceController extends ControllerHelper {
     @Put("/absence/:id")
     @ApiDoc("Update absence")
     // TODO Change this right
-    @ResourceFilter(Manage.class)
+    @ResourceFilter(ManageAbsence.class)
     @SecuredAction(value = "", type = ActionType.RESOURCE)
     @Trace(Actions.ABSENCE_UPDATE)
     public void update(final HttpServerRequest request) {
@@ -127,7 +128,7 @@ public class AbsenceController extends ControllerHelper {
 
     @Put("/absence/reason")
     @ApiDoc("Update reason in absence")
-    @ResourceFilter(Manage.class)
+    @ResourceFilter(ManageAbsence.class)
     @SecuredAction(value = "", type = ActionType.RESOURCE)
     @Trace(Actions.ABSENCE_UPDATE_SET_REASON)
     public void changeReasonAbsence(HttpServerRequest request) {
@@ -140,7 +141,7 @@ public class AbsenceController extends ControllerHelper {
 
     @Put("/absence/regularized")
     @ApiDoc("Update regularized absence")
-    @ResourceFilter(Manage.class)
+    @ResourceFilter(ManageAbsence.class)
     @SecuredAction(value = "", type = ActionType.RESOURCE)
     @Trace(Actions.ABSENCE_REGULARISATION)
     public void regularizedAbsences(HttpServerRequest request) {
@@ -153,7 +154,7 @@ public class AbsenceController extends ControllerHelper {
 
     @Put("/absences/follow")
     @ApiDoc("Update absence follow state")
-    @ResourceFilter(Manage.class)
+    @ResourceFilter(ManageAbsence.class)
     @SecuredAction(value = "", type = ActionType.RESOURCE)
     @Trace(Actions.ABSENCE_FOLLOWED)
     public void followAbsence(HttpServerRequest request) {
@@ -175,7 +176,7 @@ public class AbsenceController extends ControllerHelper {
 
     @Delete("/absence/:id")
     @ApiDoc("Delete absence")
-    @ResourceFilter(Manage.class)
+    @ResourceFilter(ManageAbsence.class)
     @SecuredAction(value = "", type = ActionType.RESOURCE)
     @Trace(Actions.ABSENCE_DELETION)
     public void delete(final HttpServerRequest request) {

@@ -20,10 +20,10 @@ public class AbsenceRight implements ResourcesProvider {
         // sans jamais vérifier l'appartenance à la structure demandée. Le contrôle de structure doit
         // s'appliquer aux trois droits, pas seulement à ABSENCES_WIDGET.
         handler.handle(user.isADMC()
-                || (fr.openent.presences.common.helper.WorkflowHelper.hasStructure(user, structure)
-                    && (WorkflowHelper.hasRight(user, WorkflowActions.ABSENCES_WIDGET.toString())
-                        || WorkflowHelper.hasRight(user, WorkflowActions.CALENDAR_VIEW.toString())
-                        || WorkflowHelper.hasRight(user, WorkflowActions.MANAGE_PRESENCE.toString()))));
+                || (fr.openent.presences.common.helper.WorkflowHelper.hasStructureStrict(user, structure)
+                    && (WorkflowHelper.hasRightStrict(user, WorkflowActions.ABSENCES_WIDGET.toString())
+                        || WorkflowHelper.hasRightStrict(user, WorkflowActions.CALENDAR_VIEW.toString())
+                        || WorkflowHelper.hasRightStrict(user, WorkflowActions.MANAGE_PRESENCE.toString()))));
     }
 }
 

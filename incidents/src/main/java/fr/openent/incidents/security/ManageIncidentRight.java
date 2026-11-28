@@ -11,6 +11,6 @@ import org.entcore.common.user.UserInfos;
 public class ManageIncidentRight implements ResourcesProvider {
     @Override
     public void authorize(HttpServerRequest request, Binding binding, UserInfos user, Handler<Boolean> handler) {
-        handler.handle(WorkflowHelper.hasRight(user, WorkflowActions.MANAGE_INCIDENT.toString()));
+        handler.handle(WorkflowHelper.hasRightStrict(user, WorkflowActions.MANAGE_INCIDENT.toString()));
     }
 }
