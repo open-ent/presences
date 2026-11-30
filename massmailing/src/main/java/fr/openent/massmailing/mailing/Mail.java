@@ -87,7 +87,9 @@ public class Mail extends MassMailingProcessor {
                         message, subject, subject)
                 .onComplete(rendered -> {
                     String themedMessage = rendered.succeeded() ? rendered.result().html : message;
-                    emailSender.sendEmail(null, contact, null, null, subject, themedMessage, null, false, event -> {
+                    // Expéditeur « Établissement – ENT » : le message est celui de l'établissement.
+                    String from = rendered.succeeded() ? rendered.result().from(emailSender) : null;
+                    emailSender.sendEmail(null, contact, from, null, null, subject, themedMessage, null, false, event -> {
                         if (event.failed()) {
                             String errorMessage = "[Massmailing@Mail] Failed to send mail";
                             //TODO Réaliser une sauvegarde

@@ -10,6 +10,7 @@ import io.vertx.core.json.JsonObject;
 import io.vertx.core.logging.Logger;
 import io.vertx.core.logging.LoggerFactory;
 import org.entcore.common.email.EmailFactory;
+import org.entcore.common.email.SenderAddress;
 import org.entcore.common.neo4j.Neo4j;
 
 import java.util.ArrayList;
@@ -57,10 +58,24 @@ public class NotificationEmailHelper {
     public static class RenderedEmail {
         public final String subject;
         public final String html;
+        /** Nom de l'établissement concerné, {@code null} pour un e-mail de l'ENT. */
+        public final String structureName;
+        private final String baseUrl;
 
-        RenderedEmail(String subject, String html) {
+        RenderedEmail(String subject, String html, String structureName, String baseUrl) {
             this.subject = subject;
             this.html = html;
+            this.structureName = structureName;
+            this.baseUrl = baseUrl;
+        }
+
+        /**
+         * Expéditeur affiché : « Établissement – ENT » pour un e-mail d'établissement, celui de
+         * l'ENT ({@code null}) sinon. L'adresse reste celle de la configuration.
+         */
+        public String from(EmailSender sender) {
+            if (structureName == null || structureName.trim().isEmpty()) return null;
+            return SenderAddress.forStructure(sender, structureName, baseUrl.isEmpty() ? null : baseUrl);
         }
     }
 
@@ -127,13 +142,14 @@ public class NotificationEmailHelper {
         final JsonObject values = (tokens == null ? new JsonObject() : tokens.copy());
         if (!values.containsKey("url")) values.put("url", base);
         if (!values.containsKey("date")) values.put("date", DateHelper.getCurrentDayWithHours());
-        return loadTemplate(key).compose(tpl -> resolveLogo(base, tpl, structureId).map(logo -> {
+        return loadTemplate(key).compose(tpl -> loadStructure(structureId).map(structure -> {
+            JsonObject logo = resolveLogo(base, tpl, structureId, structure.getString("logo"));
             String finalSubject = subject != null ? subject : applyTokens(tpl.getString("subject", ""), values);
             String finalTitle = title != null ? title : applyTokens(tpl.getString("title", ""), values);
             String intro = applyTokens(tpl.getString("intro", ""), values);
             // L'accroche du gabarit ne vaut que pour l'e-mail qu'il décrit, pas pour un objet imposé.
             return new RenderedEmail(finalSubject, layout(tpl, logo, finalTitle,
-                    subject != null ? "" : intro, bodyHtml, values));
+                    subject != null ? "" : intro, bodyHtml, values), structure.getString("name"), base);
         }));
     }
 
@@ -146,6 +162,7 @@ public class NotificationEmailHelper {
     /** Envoie un e-mail déjà rendu, avec ses pièces jointes éventuelles. */
     public Future<Void> sendToAll(RenderedEmail email, List<String> recipients, JsonArray attachments) {
         if (recipients == null || recipients.isEmpty() || emailSender == null) return Future.succeededFuture();
+        String from = email.from(emailSender);
         List<Future<Void>> futures = new ArrayList<>();
         for (String recipient : recipients) {
             Promise<Void> promise = Promise.promise();
@@ -160,9 +177,10 @@ public class NotificationEmailHelper {
                 promise.complete();
             };
             if (attachments == null) {
-                emailSender.sendEmail(null, recipient, null, null, email.subject, email.html, null, false, handler);
+                emailSender.sendEmail(null, recipient, from, null, null, email.subject, email.html, null, false, handler);
             } else {
-                emailSender.sendEmail(null, recipient, null, null, email.subject, attachments, email.html, null, false, handler);
+                emailSender.sendEmail(null, recipient, from, null, null, email.subject, attachments, email.html, null,
+                        false, null, handler);
             }
         }
         return Future.join(futures).mapEmpty();
@@ -192,31 +210,46 @@ public class NotificationEmailHelper {
     }
 
     /**
+     * Nom et logo déposé ({@code {name, logo}}) de l'établissement ; vide sans établissement ou si
+     * Neo4j ne répond pas, l'e-mail partant alors au nom de l'ENT avec le logo commun.
+     */
+    private static Future<JsonObject> loadStructure(String structureId) {
+        if (structureId == null || !STRUCTURE_ID.matcher(structureId).matches()) {
+            return Future.succeededFuture(new JsonObject());
+        }
+        Promise<JsonObject> promise = Promise.promise();
+        try {
+            Neo4j.getInstance().execute("MATCH (s:Structure {id: $id}) RETURN s.name AS name, s.brandingLogo AS logo",
+                    new JsonObject().put("id", structureId), res -> {
+                        JsonArray rows = "ok".equals(res.body().getString("status"))
+                                ? res.body().getJsonArray("result") : null;
+                        promise.complete(rows != null && !rows.isEmpty() ? rows.getJsonObject(0) : new JsonObject());
+                    });
+        } catch (Exception e) {
+            log.warn("[Presences@NotificationEmailHelper] Établissement " + structureId + " illisible : " + e.getMessage());
+            promise.tryComplete(new JsonObject());
+        }
+        return promise.future();
+    }
+
+    /**
      * Logo du bandeau : image spécifique, logo de l'établissement s'il en a déposé un, logo commun
      * sinon. Un {@code logoSource} vide vaut « url » si une image est renseignée, « ent » sinon.
      * Renvoie {@code {url, framed}}.
      */
-    private static Future<JsonObject> resolveLogo(String base, JsonObject tpl, String structureId) {
+    private static JsonObject resolveLogo(String base, JsonObject tpl, String structureId, String structureLogo) {
         String source = tpl.getString("logoSource", "");
         String customLogo = tpl.getString("logoUrl", "");
         JsonObject common = new JsonObject().put("url", base + COMMON_EMAIL_LOGO_PATH).put("framed", true);
         if (!customLogo.isEmpty() && ("url".equals(source) || source.isEmpty())) {
-            return Future.succeededFuture(new JsonObject().put("url", customLogo).put("framed", false));
+            return new JsonObject().put("url", customLogo).put("framed", false);
         }
-        if (!"etablissement".equals(source) || structureId == null || !STRUCTURE_ID.matcher(structureId).matches()) {
-            return Future.succeededFuture(common);
+        if (!"etablissement".equals(source) || structureLogo == null) {
+            return common;
         }
-        Promise<JsonObject> promise = Promise.promise();
-        Neo4j.getInstance().execute("MATCH (s:Structure {id: $id}) RETURN s.brandingLogo AS logo",
-                new JsonObject().put("id", structureId), res -> {
-                    JsonArray rows = "ok".equals(res.body().getString("status"))
-                            ? res.body().getJsonArray("result") : null;
-                    String logo = rows != null && !rows.isEmpty() ? rows.getJsonObject(0).getString("logo") : null;
-                    promise.complete(logo == null ? common : new JsonObject()
-                            .put("url", base + COMMON_EMAIL_LOGO_PATH + "?structure=" + structureId + "&v=" + logo)
-                            .put("framed", true));
-                });
-        return promise.future();
+        return new JsonObject()
+                .put("url", base + COMMON_EMAIL_LOGO_PATH + "?structure=" + structureId + "&v=" + structureLogo)
+                .put("framed", true);
     }
 
     /** Même mise en page que les autres e-mails de l'ENT (cf. auth {@code email/newDeviceAlert.html}). */
