@@ -39,7 +39,7 @@ public class PartnerController extends ControllerHelper {
 
     @Post("/partner")
     @ApiDoc("Create incidents partner")
-    @ResourceFilter(ManageIncidentRight.class)
+    @ResourceFilter(ManageIncidentSettingsRight.class)
     @Trace(Actions.INCIDENT_PARTNER_CREATION)
     @SecuredAction(value = "", type = ActionType.RESOURCE)
     public void post(final HttpServerRequest request) {
@@ -66,7 +66,7 @@ public class PartnerController extends ControllerHelper {
 
     @Put("/partner")
     @ApiDoc("Update incidents partner")
-    @ResourceFilter(ManageIncidentRight.class)
+    @ResourceFilter(ManageIncidentSettingsRight.class)
     @SecuredAction(value = "", type = ActionType.RESOURCE)
     @Trace(Actions.INCIDENT_PARTNER_UPDATE)
     public void put(final HttpServerRequest request) {
@@ -89,7 +89,7 @@ public class PartnerController extends ControllerHelper {
 
     @Delete("/partner")
     @ApiDoc("Delete incidents partner")
-    @ResourceFilter(ManageIncidentRight.class)
+    @ResourceFilter(ManageIncidentSettingsRight.class)
     @SecuredAction(value = "", type = ActionType.RESOURCE)
     @Trace(Actions.INCIDENT_PARTNER_DELETION)
     public void delete(final HttpServerRequest request) {

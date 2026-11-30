@@ -39,7 +39,7 @@ public class SeriousnessController extends ControllerHelper {
 
     @Post("/seriousness")
     @ApiDoc("Create incidents seriousness")
-    @ResourceFilter(ManageIncidentRight.class)
+    @ResourceFilter(ManageIncidentSettingsRight.class)
     @Trace(Actions.INCIDENT_SERIOUSNESS_CREATION)
     @SecuredAction(value = "", type = ActionType.RESOURCE)
     public void post(final HttpServerRequest request) {
@@ -65,7 +65,7 @@ public class SeriousnessController extends ControllerHelper {
 
     @Put("/seriousness")
     @ApiDoc("Update incidents seriousness")
-    @ResourceFilter(ManageIncidentRight.class)
+    @ResourceFilter(ManageIncidentSettingsRight.class)
     @SecuredAction(value = "", type = ActionType.RESOURCE)
     @Trace(Actions.INCIDENT_SERIOUSNESS_UPDATE)
     public void put(final HttpServerRequest request) {
@@ -86,7 +86,7 @@ public class SeriousnessController extends ControllerHelper {
 
     @Delete("/seriousness")
     @ApiDoc("Delete incidents seriousness")
-    @ResourceFilter(ManageIncidentRight.class)
+    @ResourceFilter(ManageIncidentSettingsRight.class)
     @SecuredAction(value = "", type = ActionType.RESOURCE)
     @Trace(Actions.INCIDENT_SERIOUSNESS_DELETION)
     public void delete(final HttpServerRequest request) {

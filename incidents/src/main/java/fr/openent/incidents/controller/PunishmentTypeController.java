@@ -40,7 +40,7 @@ public class PunishmentTypeController extends ControllerHelper {
 
     @Post("/punishments/type")
     @ApiDoc("Create punishment type")
-    @ResourceFilter(ManageIncidentRight.class)
+    @ResourceFilter(ManageIncidentSettingsRight.class)
     @Trace(Actions.INCIDENT_PUNISHMENT_TYPE_CREATION)
     @SecuredAction(value = "", type = ActionType.RESOURCE)
     public void post(final HttpServerRequest request) {
@@ -74,7 +74,7 @@ public class PunishmentTypeController extends ControllerHelper {
 
     @Put("/punishments/type")
     @ApiDoc("Update punishment type")
-    @ResourceFilter(ManageIncidentRight.class)
+    @ResourceFilter(ManageIncidentSettingsRight.class)
     @SecuredAction(value = "", type = ActionType.RESOURCE)
     @Trace(Actions.INCIDENT_PUNISHMENT_TYPE_UPDATE)
     public void put(final HttpServerRequest request) {
@@ -99,7 +99,7 @@ public class PunishmentTypeController extends ControllerHelper {
 
     @Delete("/punishments/type")
     @ApiDoc("Delete punishment type")
-    @ResourceFilter(ManageIncidentRight.class)
+    @ResourceFilter(ManageIncidentSettingsRight.class)
     @SecuredAction(value = "", type = ActionType.RESOURCE)
     @Trace(Actions.INCIDENT_PUNISHMENT_TYPE_DELETE)
     public void delete(final HttpServerRequest request) {

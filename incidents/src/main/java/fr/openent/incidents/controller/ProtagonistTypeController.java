@@ -39,7 +39,7 @@ public class ProtagonistTypeController extends ControllerHelper {
 
     @Post("/protagonist/type")
     @ApiDoc("Create incidents place")
-    @ResourceFilter(ManageIncidentRight.class)
+    @ResourceFilter(ManageIncidentSettingsRight.class)
     @Trace(Actions.INCIDENT_PROTAGONIST_TYPE_CREATION)
     @SecuredAction(value = "", type = ActionType.RESOURCE)
     public void post(final HttpServerRequest request) {
@@ -66,7 +66,7 @@ public class ProtagonistTypeController extends ControllerHelper {
 
     @Put("/protagonist/type")
     @ApiDoc("Update incidents place")
-    @ResourceFilter(ManageIncidentRight.class)
+    @ResourceFilter(ManageIncidentSettingsRight.class)
     @SecuredAction(value = "", type = ActionType.RESOURCE)
     @Trace(Actions.INCIDENT_PROTAGONIST_TYPE_UPDATE)
     public void put(final HttpServerRequest request) {
@@ -89,7 +89,7 @@ public class ProtagonistTypeController extends ControllerHelper {
 
     @Delete("/protagonist/type")
     @ApiDoc("Delete incidents place")
-    @ResourceFilter(ManageIncidentRight.class)
+    @ResourceFilter(ManageIncidentSettingsRight.class)
     @SecuredAction(value = "", type = ActionType.RESOURCE)
     @Trace(Actions.INCIDENT_PROTAGONIST_TYPE_DELETION)
     public void delete(final HttpServerRequest request) {

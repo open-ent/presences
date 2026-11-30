@@ -39,7 +39,7 @@ public class PlaceController extends ControllerHelper {
 
     @Post("/place")
     @ApiDoc("Create incidents place")
-    @ResourceFilter(ManageIncidentRight.class)
+    @ResourceFilter(ManageIncidentSettingsRight.class)
     @Trace(Actions.INCIDENT_PLACE_CREATION)
     @SecuredAction(value = "", type = ActionType.RESOURCE)
     public void post(final HttpServerRequest request) {
@@ -66,7 +66,7 @@ public class PlaceController extends ControllerHelper {
 
     @Put("/place")
     @ApiDoc("Update incidents place")
-    @ResourceFilter(ManageIncidentRight.class)
+    @ResourceFilter(ManageIncidentSettingsRight.class)
     @SecuredAction(value = "", type = ActionType.RESOURCE)
     @Trace(Actions.INCIDENT_PLACE_UPDATE)
     public void put(final HttpServerRequest request) {
@@ -89,7 +89,7 @@ public class PlaceController extends ControllerHelper {
 
     @Delete("/place")
     @ApiDoc("Delete incidents place")
-    @ResourceFilter(ManageIncidentRight.class)
+    @ResourceFilter(ManageIncidentSettingsRight.class)
     @SecuredAction(value = "", type = ActionType.RESOURCE)
     @Trace(Actions.INCIDENT_PLACE_DELETION)
     public void delete(final HttpServerRequest request) {

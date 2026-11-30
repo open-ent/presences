@@ -39,7 +39,7 @@ public class IncidentsTypeController extends ControllerHelper {
 
     @Post("/type")
     @ApiDoc("Create incidents type")
-    @ResourceFilter(ManageIncidentRight.class)
+    @ResourceFilter(ManageIncidentSettingsRight.class)
     @Trace(Actions.INCIDENT_TYPE_CREATION)
     @SecuredAction(value = "", type = ActionType.RESOURCE)
     public void post(final HttpServerRequest request) {
@@ -66,7 +66,7 @@ public class IncidentsTypeController extends ControllerHelper {
 
     @Put("/type")
     @ApiDoc("Update incidents type")
-    @ResourceFilter(ManageIncidentRight.class)
+    @ResourceFilter(ManageIncidentSettingsRight.class)
     @SecuredAction(value = "", type = ActionType.RESOURCE)
     @Trace(Actions.INCIDENT_TYPE_UPDATE)
     public void put(final HttpServerRequest request) {
@@ -89,7 +89,7 @@ public class IncidentsTypeController extends ControllerHelper {
 
     @Delete("/type")
     @ApiDoc("Delete incidents type")
-    @ResourceFilter(ManageIncidentRight.class)
+    @ResourceFilter(ManageIncidentSettingsRight.class)
     @SecuredAction(value = "", type = ActionType.RESOURCE)
     @Trace(Actions.INCIDENT_TYPE_DELETION)
     public void delete(final HttpServerRequest request) {
