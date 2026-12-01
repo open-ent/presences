@@ -1,6 +1,5 @@
 package fr.openent.massmailing.controller;
 
-import fr.openent.presences.common.helper.UiPreferenceHelper;
 import fr.openent.massmailing.Massmailing;
 import fr.openent.massmailing.actions.Action;
 import fr.openent.massmailing.actions.WorkflowActionsCouple;
@@ -66,37 +65,8 @@ public class MassmailingController extends ControllerHelper {
     @SecuredAction(Massmailing.VIEW)
     @ApiDoc("Render mass mailer view")
     public void view(HttpServerRequest request) {
-        // CCTP 51C — bascule AngularJS/React. Défaut piloté par la conf `frontend-ui`
-        // (fallback "angular"), surchargée à la demande par `?ui=react|angular`.
-        final String uiParam = request.params().get("ui");
-        // Choix de l'interface : dérogation `?ui=`, sinon préférence du compte (`massmailingUi`), sinon plateforme.
-        UserUtils.getUserInfos(eb, request, userForUi -> UiPreferenceHelper
-                .preferredUi(userForUi == null ? null : userForUi.getUserId(), "massmailingUi", uiParam, config)
-                .onSuccess(ui -> {
-            if ("react".equals(ui)) {
-                renderView(request, new JsonObject(), "massmailing-react.html", null);
-                return;
-            }
-            renderAngular(request);
-        }));
-    }
-
-    private void renderAngular(HttpServerRequest request) {
-        UserUtils.getUserInfos(eb, request, user -> {
-            JsonObject action = new JsonObject()
-                    .put("action", "user.getActivesStructure")
-                    .put("module", "presences")
-                    .put("structures", new JsonArray(user.getStructures()));
-            eb.request("viescolaire", action, event -> {
-                JsonObject body = (JsonObject) event.result().body();
-                if (event.failed() || "error".equals(body.getString("status"))) {
-                    log.error("[Massmailer@MassmailerController] Failed to retrieve actives structures");
-                    renderError(request);
-                } else {
-                    renderView(request, new JsonObject().put("structures", body.getJsonArray("results", new JsonArray())));
-                }
-            });
-        });
+        // Le module ne sert plus que l'interface React : plus de bascule vers l'ancienne interface AngularJS.
+        renderView(request, new JsonObject(), "massmailing-react.html", null);
     }
 
     private Boolean validParams(HttpServerRequest request) {
