@@ -1,6 +1,5 @@
 package fr.openent.presences.controller;
 
-import fr.openent.presences.common.helper.UiPreferenceHelper;
 import fr.openent.presences.Presences;
 import fr.openent.presences.common.helper.*;
 import fr.openent.presences.common.service.*;
@@ -55,54 +54,37 @@ public class PresencesController extends ControllerHelper {
     @ApiDoc("Render view")
     @SecuredAction("view")
     public void view(HttpServerRequest request) {
-        // CCTP 51C — bascule AngularJS/React. Défaut piloté par la conf `frontend-ui`
-        // (fallback "angular"), surchargée à la demande par `?ui=react|angular`.
-        // Court-circuit propre : la vue React ne dépend pas de l'activation de structure ci-dessous
-        // (déjà réalisée à l'init de la suite ; l'accès Angular la déclenche de toute façon).
-        final String uiParam = request.params().get("ui");
-        // Choix de l'interface : dérogation `?ui=`, sinon préférence du compte (`presencesUi`), sinon plateforme.
-        UserUtils.getUserInfos(eb, request, userForUi -> UiPreferenceHelper
-                .preferredUi(userForUi == null ? null : userForUi.getUserId(), "presencesUi", uiParam, config)
-                .onSuccess(ui -> {
-            if ("react".equals(ui)) {
-                renderView(request, new JsonObject(), "presences-react.html", null);
-                eventStore.createAndStoreEvent("ACCESS", request);
+        // Le module ne sert plus que l'interface React : plus de bascule vers l'ancienne interface AngularJS.
+        // Premier accès d'un usager qui initialise le module (droit INIT_POPUP) sans établissement actif :
+        // on active ses établissements avant d'afficher l'interface, comme le faisait l'ancien rendu.
+        UserUtils.getUserInfos(eb, request, user -> {
+            if (user == null || !WorkflowHelper.hasRight(user, WorkflowActions.INIT_POPUP.toString())) {
+                renderReact(request);
                 return;
             }
-            renderAngular(request);
-        }));
-    }
-
-    private void renderAngular(HttpServerRequest request) {
-        UserUtils.getUserInfos(eb, request, user -> {
             JsonObject action = new JsonObject()
                     .put(Field.ACTION, "user.getActivesStructure")
                     .put(Field.MODULE, Presences.dbSchema)
                     .put(Field.STRUCTURES, new JsonArray(user.getStructures()));
             eb.request(Presences.ebViescoAddress, action, event -> {
-                JsonObject body = (JsonObject) event.result().body();
-                if (event.failed() || Field.ERROR.equals(body.getString(Field.STATUS))) {
+                JsonObject body = event.succeeded() ? (JsonObject) event.result().body() : null;
+                if (body == null || Field.ERROR.equals(body.getString(Field.STATUS))) {
                     log.error("[Presences@PresencesController] Failed to retrieve actives structures");
-                    renderError(request);
+                    renderReact(request);
+                } else if (body.getJsonArray(Field.RESULTS, new JsonArray()).isEmpty()) {
+                    this.structureService.activateStructures(user.getStructures())
+                            .onFailure(fail -> log.error(String.format("[Presences@%s] Failed to activate structures : %s",
+                                    this.getClass().getSimpleName(), fail.getMessage())))
+                            .onComplete(ignored -> renderReact(request));
                 } else {
-                    if (WorkflowHelper.hasRight(user, WorkflowActions.INIT_POPUP.toString()) &&
-                            body.getJsonArray(Field.RESULTS, new JsonArray()).isEmpty()) {
-                        this.structureService.activateStructures(user.getStructures())
-                                .onFailure(fail -> {
-                                    String message = String.format("[Presences@%s] Failed to activate structures : %s",
-                                            this.getClass().getSimpleName(), fail.getMessage());
-                                    log.error(message, fail.getMessage());
-                                    renderError(request);
-                                })
-                                .onSuccess(structureIds -> renderView(request, new JsonObject()
-                                        .put(Field.STRUCTURES, structureIds)));
-                    } else {
-                        renderView(request, new JsonObject().put(Field.STRUCTURES,
-                                body.getJsonArray(Field.RESULTS, new JsonArray())));
-                    }
+                    renderReact(request);
                 }
             });
         });
+    }
+
+    private void renderReact(HttpServerRequest request) {
+        renderView(request, new JsonObject(), "presences-react.html", null);
         eventStore.createAndStoreEvent("ACCESS", request);
     }
 

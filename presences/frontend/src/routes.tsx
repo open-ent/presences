@@ -1,4 +1,4 @@
-import { RouteObject, createHashRouter } from 'react-router-dom';
+import { Navigate, RouteObject, createHashRouter, useLocation, useParams } from 'react-router-dom';
 
 import { AbsencesPrevues } from './screens/AbsencesPrevues';
 import { AbsencesCollectives } from './screens/AbsencesCollectives';
@@ -16,6 +16,16 @@ import { Registre } from './screens/Registre';
 import { Root } from './screens/Root';
 import { Guard } from './components/Guard';
 import { Home } from './screens/Home';
+
+/**
+ * Ancienne adresse AngularJS (favori, lien d'une notification) → écran React équivalent, recherche conservée.
+ * Ex. `/incidents#/punishment/sanction?mementoStudentId=…` → `/incidents#/punitions?mementoStudentId=…`.
+ */
+function Legacy({ to }: { to: string }) {
+  const { search } = useLocation();
+  const { studentId } = useParams();
+  return <Navigate to={{ pathname: to.replace(':studentId', studentId ?? ''), search }} replace />;
+}
 
 export const routes: RouteObject[] = [
   {
@@ -36,6 +46,19 @@ export const routes: RouteObject[] = [
       { path: 'alertes', element: <Guard right="widgetAlerts"><Alertes /></Guard> },
       { path: 'declarations', element: <Guard right="statements"><Declarations /></Guard> },
       { path: 'dispenses', element: <Guard right="readExemption"><Dispenses /></Guard> },
+      // Anciennes adresses AngularJS
+      { path: 'dashboard', element: <Legacy to="/" /> },
+      { path: 'registers', element: <Legacy to="/registre" /> },
+      { path: 'registers/:id', element: <Legacy to="/registre" /> },
+      { path: 'events', element: <Legacy to="/regularisation" /> },
+      { path: 'alerts', element: <Legacy to="/alertes" /> },
+      { path: 'exemptions', element: <Legacy to="/dispenses" /> },
+      { path: 'collective-absences', element: <Legacy to="/absences-collectives" /> },
+      { path: 'planned-absences', element: <Legacy to="/absences-prevues" /> },
+      { path: 'presences', element: <Legacy to="/presences-saisies" /> },
+      { path: 'registry', element: <Legacy to="/registre-mensuel" /> },
+      { path: 'statements-absences', element: <Legacy to="/declarations" /> },
+      { path: 'calendar/:studentId', element: <Legacy to="/calendrier/:studentId" /> },
       { path: 'parametrage', element: <Guard right="absences"><Dashboard /></Guard> },
     ],
   },

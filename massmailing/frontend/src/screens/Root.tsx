@@ -7,6 +7,7 @@ import {
 } from '@open-ent/react';
 import { NavLink, Outlet } from 'react-router-dom';
 import { StructureSelect } from '../structure';
+import { ViescoNav } from '../components/ViescoNav';
 
 /** Gabarit commun : bandeau ENT (Layout + AppHeader + fil d'Ariane) + navigation + contenu. */
 export function Root() {
@@ -23,6 +24,8 @@ export function Root() {
         <div className="d-print-none">
           <AppHeader>{currentApp && <Breadcrumb app={currentApp} />}</AppHeader>
         </div>
+        <div className="d-flex flex-grow-1 overflow-hidden vsco-body">
+        <ViescoNav />
         <div className="flex-grow-1 overflow-auto">
           <div className="container py-16">
             <StructureSelect />
@@ -32,6 +35,7 @@ export function Root() {
             </nav>
             <Outlet />
           </div>
+        </div>
         </div>
       </Layout>
     </div>

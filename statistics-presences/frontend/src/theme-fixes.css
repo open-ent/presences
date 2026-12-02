@@ -41,3 +41,9 @@ nav[aria-label] > a.btn.active,
 .badge.bg-info {
   --openent-badge-color: #212529;
 }
+
+/* Le module ne sert plus que l'interface React : le Layout du socle ajoute encore le bouton de bascule
+   d'après l'adresse de la page (/statistics-presences figure dans sa liste), on le masque. */
+[data-ui-fab] {
+  display: none !important;
+}

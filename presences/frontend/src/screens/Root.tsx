@@ -9,7 +9,7 @@ import { NavLink, Outlet } from 'react-router-dom';
 
 import { useRights } from '../rights';
 import { StructureSelect } from '../structure';
-import { UiSwitchFab } from '../components/UiSwitchFab';
+import { ViescoNav } from '../components/ViescoNav';
 
 /** Gabarit commun : bandeau ENT (Layout + AppHeader + fil d'Ariane) + navigation + contenu. */
 export function Root() {
@@ -27,8 +27,10 @@ export function Root() {
         <div className="d-print-none">
           <AppHeader>{currentApp && <Breadcrumb app={currentApp} />}</AppHeader>
         </div>
+        <div className="d-flex flex-grow-1 overflow-hidden vsco-body">
+        <ViescoNav />
         <div className="flex-grow-1 overflow-auto">
-          <div className="py-16 pe-24">
+          <div className="py-16 px-24">
             <StructureSelect />
             <div className="pres-shell">
             {!(user?.type === 'ELEVE' || user?.type === 'PERSRELELEVE') && <nav className="pres-side" aria-label="Navigation présences" data-side-nav>
@@ -51,8 +53,8 @@ export function Root() {
             </div>
           </div>
         </div>
+        </div>
       </Layout>
-      <UiSwitchFab />
     </div>
   );
 }
