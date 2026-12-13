@@ -620,9 +620,15 @@ export interface Paged<T> {
 
 export const PAGE_SIZE = 20;
 
-/** Aplatit la réponse de GET /events ; `typeIds` retient les types voulus. */
-const flattenEvents = (data: EventsResponse, typeIds: number[]): EventItem[] => {
+/**
+ * Aplatit la réponse de GET /events ; `typeIds` retient les types voulus.
+ * `day_history` est la frise des créneaux de la grille horaire : le serveur recopie un événement dans chaque créneau
+ * qu'il chevauche (une absence 08:30-12:00 sur une grille à l'heure y figure quatre fois). Une ligne par événement :
+ * on dédoublonne par id.
+ */
+export const flattenEvents = (data: EventsResponse, typeIds: number[]): EventItem[] => {
   const items: EventItem[] = [];
+  const seen = new Set<number>();
   for (const row of data.all ?? []) {
     const s = row.student;
     if (!s) continue;
@@ -630,6 +636,9 @@ const flattenEvents = (data: EventsResponse, typeIds: number[]): EventItem[] => 
       for (const ev of day.events ?? []) {
         const e = ev as Record<string, unknown>;
         if (!typeIds.includes(Number(e.type_id))) continue;
+        const id = Number(e.id);
+        if (seen.has(id)) continue;
+        seen.add(id);
         items.push({
           id: Number(e.id),
           studentId: s.id ?? '',
@@ -714,6 +723,15 @@ export const validateStatement = async (id: number, isTreated: boolean): Promise
   const res = await fetch(`/presences/statements/absences/${id}/validate`, { ...base, method: 'PUT', headers: mutHeaders(), body: JSON.stringify({ is_treated: isTreated }) });
   if (!res.ok) throw new Error(String(res.status));
 };
+
+/**
+ * Motifs qu'un responsable peut choisir en déclarant l'absence de son enfant (GET /presences/statements/absences/reasons) :
+ * motifs d'absence non masqués de l'établissement de l'enfant, ceux que la vie scolaire utilise elle-même.
+ */
+export const getStatementReasons = async (structureId: string, studentId: string): Promise<Array<{ id: number; label: string; hidden?: boolean }>> =>
+  json<Array<{ id: number; label: string; hidden?: boolean }>>(
+    await fetch(`/presences/statements/absences/reasons?structure_id=${encodeURIComponent(structureId)}&student_id=${encodeURIComponent(studentId)}`, base),
+  ).then((list) => (list ?? []).map((r) => normalizeReason(r, (key) => i18n.t(key, { ns: 'presences', defaultValue: key }))).filter((r) => !r.hidden));
 
 /** Dépose une déclaration (multipart ; avec pièce jointe l'adresse change). */
 export const createStatement = async (data: FormData): Promise<void> => {
@@ -870,14 +888,21 @@ export const getStudentEvents = async (structureId: string, studentId: string, s
 export interface Child {
   id: string;
   displayName: string;
+  /** Premier établissement de l'enfant. */
   structureId?: string;
+  /** Établissements où l'enfant est inscrit (un responsable peut avoir des enfants dans plusieurs). */
+  structureIds: string[];
 }
 
 export const getChildren = async (relativeId: string): Promise<Child[]> =>
-  json<Array<{ id: string; displayName?: string; firstName?: string; lastName?: string; structure?: { id?: string } }>>(
+  json<Array<{ id: string; displayName?: string; firstName?: string; lastName?: string; structure?: { id?: string }; structures?: Array<{ id?: string }> }>>(
     await fetch(`/presences/children?relativeId=${relativeId}`, base),
   ).then((arr) =>
-    (arr ?? []).map((c) => ({ id: c.id, displayName: c.displayName ?? `${c.lastName ?? ''} ${c.firstName ?? ''}`.trim(), structureId: c.structure?.id })),
+    (arr ?? []).map((c) => {
+      // Le serveur renvoie `structures` (liste) ; `structure` est l'ancienne forme, gardée par prudence.
+      const structureIds = [...(c.structures ?? []).map((s) => s.id), c.structure?.id].filter((id): id is string => !!id);
+      return { id: c.id, displayName: c.displayName ?? `${c.lastName ?? ''} ${c.firstName ?? ''}`.trim(), structureId: structureIds[0], structureIds };
+    }),
   );
 
 // ── Calendrier élève : retard sans registre ouvert, carnet de correspondance oublié ─
@@ -939,7 +964,7 @@ export const api = {
   getCourses, getClasses, getClassStudents, createRegister, createEvent, updateEvent, deleteEvent, getRegister, setRegisterStatus,
   getCourseList, notifyCourse, getPresenceList, savePresence, deletePresence, searchStaff, getCalendarCourses, getCalendarAbsences, getCalendarPresences, getCalendarGroupStudents, getStudentClass, updateAbsence, deleteAbsence, getRegistry, getCollectives, getCollective, createCollective, updateCollective, deleteCollective, removeFromCollective, getCollectiveStatuses, searchGlobal, getGroupMembers,
   getPlannedAbsences, getAbsenceMarkers, setAbsenceReason, regularizeAbsences, getAlertSummary, searchAudiences, getAlerts, resetAlerts, getForgottenRegisters, getStatements,
-  getStatementsPage, validateStatement, createStatement, getEvents, getEventsPage, getEventsFiltered, getTimeSlots, getEventActions, createEventAction, changeEventsReason, regularizeEvents,
+  getStatementsPage, validateStatement, createStatement, getStatementReasons, getEvents, getEventsPage, getEventsFiltered, getTimeSlots, getEventActions, createEventAction, changeEventsReason, regularizeEvents,
   getExemptions, createExemption, getExemptionsPage, saveExemption, deleteExemption, getSubjects,
   getPresences, getStudentEvents, getChildren,
 };

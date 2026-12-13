@@ -42,6 +42,7 @@ public class StatementAbsencesCSVExport extends CSVExport {
         line += DateHelper.getDateString(statementAbsence.getString("start_at"), DateHelper.SAFE_HOUR_MINUTES) + SEPARATOR;
         line += DateHelper.getDateString(statementAbsence.getString("end_at"), DateHelper.DAY_MONTH_YEAR) + SEPARATOR;
         line += DateHelper.getDateString(statementAbsence.getString("end_at"), DateHelper.SAFE_HOUR_MINUTES) + SEPARATOR;
+        line += (statementAbsence.getString("reason_label") != null ? statementAbsence.getString("reason_label") : "") + SEPARATOR;
         line += statementAbsence.getString("description") + SEPARATOR;
         line += (treated_at != null ? DateHelper.getDateString(treated_at, DateHelper.DAY_MONTH_YEAR) : "") + SEPARATOR;
         line += (treated_at != null ? DateHelper.getDateString(treated_at, DateHelper.SAFE_HOUR_MINUTES) : "") + SEPARATOR;

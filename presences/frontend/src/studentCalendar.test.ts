@@ -21,6 +21,8 @@ describe('studentCalendar', () => {
     expect(coursesUrl('s1', 'e1', '2026-10-19', 'T')).toBe('/presences/calendar/courses?structure=s1&start=2026-10-19&end=2026-10-26&user=e1&_t=T');
     expect(absencesUrl('s1', 'e1', '2026-10-19')).toContain('&student=e1');
     expect(calendarLink('e1', '2026-10-22 08:00:00')).toBe('#/calendrier/e1?date=2026-10-22');
+    expect(calendarLink('e1', '2026-10-22 08:00:00', 12)).toBe('#/calendrier/e1?date=2026-10-22&reason_id=12');
+    expect(calendarLink('e1', '2026-10-22 08:00:00', null)).toBe('#/calendrier/e1?date=2026-10-22');
   });
   it('rattache les absences aux cours qu’elles recouvrent', () => {
     const c = course('2026-10-20 08:00:00', '2026-10-20 09:00:00');

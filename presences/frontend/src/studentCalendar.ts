@@ -158,7 +158,12 @@ export const DAY_NAMES = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Sa
 export const dayName = (day: string): string => DAY_NAMES[(parse(day).getDay() + 6) % 7];
 
 /** Lien vers le calendrier d'un élève à une date. */
-export const calendarLink = (studentId: string, date: string): string => `#/calendrier/${studentId}?date=${date.slice(0, 10)}`;
+/**
+ * Lien vers le calendrier d'un élève, à la semaine d'une date. `reasonId` (motif déclaré par la famille) pré-remplit
+ * le motif de l'absence que la vie scolaire saisit depuis ce calendrier.
+ */
+export const calendarLink = (studentId: string, date: string, reasonId?: number | null): string =>
+  `#/calendrier/${studentId}?date=${date.slice(0, 10)}${reasonId ? `&reason_id=${reasonId}` : ''}`;
 
 /** « HH:mm » d'une date (« 2026-10-23T08:00:00 » ou « 2026-10-23 08:00:00 ») ; vide si illisible. */
 export const hhmm = (d?: string): string => /[T ](\d{2}:\d{2})/.exec(d ?? '')?.[1] ?? '';

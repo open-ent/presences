@@ -10,6 +10,7 @@ import fr.openent.presences.enums.*;
 import fr.openent.presences.export.StatementAbsencesCSVExport;
 import fr.openent.presences.security.AbsenceStatementsCreateRight;
 import fr.openent.presences.security.AbsenceStatementsGetFileRight;
+import fr.openent.presences.security.AbsenceStatementsReasonsRight;
 import fr.openent.presences.security.AbsenceStatementsViewRight;
 import fr.openent.presences.service.StatementAbsenceService;
 import fr.openent.presences.service.impl.DefaultStatementAbsenceService;
@@ -103,7 +104,7 @@ public class StatementAbsenceController extends ControllerHelper {
                                             "presences.csv.header.parent.lastName", "presences.csv.header.parent.firstName",
                                             "presences.statements.absence.csv.header.start.at.date", "presences.statements.absence.csv.header.start.at.hour",
                                             "presences.statements.absence.csv.header.end.at.date", "presences.statements.absence.csv.header.end.at.hour",
-                                            "presences.statements.absence.csv.header.description",
+                                            "presences.statements.absence.csv.header.reason", "presences.statements.absence.csv.header.description",
                                             "presences.statements.absence.csv.header.treated.at.date", "presences.statements.absence.csv.header.treated.at.hour",
                                             "presences.statements.absence.csv.header.created.at.date", "presences.statements.absence.csv.header.created.at.hour"));
                                     StatementAbsencesCSVExport csv = new StatementAbsencesCSVExport(statementAbsences);
@@ -126,6 +127,7 @@ public class StatementAbsenceController extends ControllerHelper {
             request.endHandler(resultHandler -> {
                 if (!(user.getChildrenIds().contains(request.getFormAttribute("student_id")))) {
                     unauthorized(request);
+                    return;
                 }
                 saveAbsenceStatement(request, null, null, user.getUserId());
             });
@@ -151,11 +153,25 @@ public class StatementAbsenceController extends ControllerHelper {
                 if (!(user.getChildrenIds().contains(request.getFormAttribute("student_id")))) {
                     deleteFile(file_id);
                     unauthorized(request);
+                    return;
                 }
 
                 saveAbsenceStatement(request, file_id, metadata, user.getUserId());
             });
         });
+    }
+
+    @Get("/statements/absences/reasons")
+    @ApiDoc("Get the absence reasons a family can choose when declaring an absence for one of its children")
+    @ResourceFilter(AbsenceStatementsReasonsRight.class)
+    @SecuredAction(value = "", type = ActionType.RESOURCE)
+    public void getReasons(HttpServerRequest request) {
+        statementAbsenceService.getStatementReasons(request.getParam(Field.STRUCTURE_ID))
+                .onSuccess(reasons -> renderJson(request, reasons))
+                .onFailure(err -> {
+                    log.error("[Presences@StatementAbsenceController::getReasons] Failed to get reasons: " + err.getMessage());
+                    renderError(request);
+                });
     }
 
     @Put("/statements/absences/:id/validate")
@@ -222,14 +238,33 @@ public class StatementAbsenceController extends ControllerHelper {
             body.put(entry.getKey(), entry.getValue());
         });
 
-        statementAbsenceService.create(body, request, result -> {
-            if (result.failed()) {
-                if (file_id != null) deleteFile(file_id);
-                renderError(request);
-                return;
-            }
-            renderJson(request, result.result());
-        });
+        // La déclaration porte sur l'établissement de l'enfant, et son motif éventuel doit être l'un de ceux que cet
+        // établissement propose aux familles (cf. GET /statements/absences/reasons).
+        statementAbsenceService.isStudentInStructure(body.getString(Field.STUDENT_ID), body.getString(Field.STRUCTURE_ID))
+                .onFailure(err -> {
+                    if (file_id != null) deleteFile(file_id);
+                    renderError(request);
+                })
+                .onSuccess(inStructure -> {
+                    if (Boolean.FALSE.equals(inStructure)) {
+                        if (file_id != null) deleteFile(file_id);
+                        unauthorized(request);
+                        return;
+                    }
+                    statementAbsenceService.checkStatementReason(body)
+                            .onFailure(err -> {
+                                if (file_id != null) deleteFile(file_id);
+                                badRequest(request, err.getMessage());
+                            })
+                            .onSuccess(v -> statementAbsenceService.create(body, request, result -> {
+                                if (result.failed()) {
+                                    if (file_id != null) deleteFile(file_id);
+                                    renderError(request);
+                                    return;
+                                }
+                                renderJson(request, result.result());
+                            }));
+                });
     }
 
 

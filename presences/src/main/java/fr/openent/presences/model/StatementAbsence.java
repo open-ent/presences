@@ -19,6 +19,7 @@ public class StatementAbsence extends Model {
     private String attachment_id;
     private String created_at;
     private String metadata;
+    private Integer reason_id;
 
 
     public StatementAbsence() {
@@ -36,6 +37,8 @@ public class StatementAbsence extends Model {
         fillables.put("attachment_id", Collections.singletonList("CREATE"));
         fillables.put("created_at", Collections.emptyList());
         fillables.put("metadata", Collections.singletonList("CREATE"));
+        // Motif choisi par la famille (facultatif), contrôlé par le contrôleur avant l'enregistrement.
+        fillables.put("reason_id", Collections.singletonList("CREATE"));
     }
 
     public String getId() {
@@ -132,5 +135,13 @@ public class StatementAbsence extends Model {
 
     public void setMetadata(String metadata) {
         this.metadata = metadata;
+    }
+
+    public Integer getReasonId() {
+        return reason_id;
+    }
+
+    public void setReasonId(Integer reason_id) {
+        this.reason_id = reason_id;
     }
 }

@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { api, STUDENT_EVENT_TYPES, StudentEvent, StudentEventType } from '../api';
 import { QueryErrors } from '../components/QueryErrors';
 import { StatementForm } from '../components/StatementForm';
+import type { AbsenceToJustify } from '../statements';
 import { useRights } from '../rights';
 import { useStructure } from '../structure';
 import { dateFr, heure, schoolYear } from '../utils';
@@ -37,6 +38,9 @@ export function MonSuivi() {
   const [start, setStart] = useState(year.start);
   const [end, setEnd] = useState(year.end);
   const [childId, setChildId] = useState('');
+  // Absence sans motif que le responsable choisit de justifier : le formulaire de déclaration en reprend la période.
+  const [justify, setJustify] = useState<AbsenceToJustify | null>(null);
+  const canDeclare = isParent && rights.createStatement;
 
   const childrenQuery = useQuery({ queryKey: ['pres', 'children', user?.userId], queryFn: () => api.getChildren(user!.userId), enabled: isParent && !!user?.userId });
   const children = childrenQuery.data ?? [];
@@ -44,6 +48,10 @@ export function MonSuivi() {
     if (isParent && !childId && children.length > 0) setChildId(children[0].id);
   }, [isParent, childId, children]);
   const studentId = isParent ? childId : (user?.userId ?? '');
+  // La déclaration (et la liste de ses motifs) relève de l'établissement de l'enfant : celui choisi s'il y est inscrit,
+  // sinon son premier établissement (cas d'un responsable dont les enfants sont dans deux établissements).
+  const child = children.find((c) => c.id === childId);
+  const statementStructureId = child && child.structureIds.length > 0 && !child.structureIds.includes(structureId) ? child.structureIds[0] : structureId;
 
   const eventsQuery = useQuery({
     queryKey: ['pres', 'student-events', structureId, studentId, start, end],
@@ -61,7 +69,7 @@ export function MonSuivi() {
         {isParent && (
           <div>
             <label htmlFor="student-child" className="form-label">{t('presences.student.child', { defaultValue: 'Enfant' })}</label>
-            <select id="student-child" className="form-select" value={childId} onChange={(e) => setChildId(e.target.value)} data-child-select>
+            <select id="student-child" className="form-select" value={childId} onChange={(e) => { setChildId(e.target.value); setJustify(null); }} data-child-select>
               {children.map((c) => (
                 <option key={c.id} value={c.id}>{c.displayName}</option>
               ))}
@@ -98,9 +106,17 @@ export function MonSuivi() {
                 ) : (
                   <ul className="list-unstyled mb-0">
                     {list.map((e, i) => (
-                      <li key={e.id ?? i} className="py-4 border-bottom">
-                        {dateFr(e.start_date ?? '')} {heure(e.start_date)}{e.end_date ? `–${heure(e.end_date)}` : ''}
-                        {reasonOf(e) && <span className="text-muted"> · {reasonOf(e)}</span>}
+                      <li key={e.id ?? i} className="py-4 border-bottom d-flex gap-8 align-items-center justify-content-between">
+                        <span>
+                          {dateFr(e.start_date ?? '')} {heure(e.start_date)}{e.end_date ? `–${heure(e.end_date)}` : ''}
+                          {reasonOf(e) && <span className="text-muted"> · {reasonOf(e)}</span>}
+                        </span>
+                        {canDeclare && type === 'NO_REASON' && e.start_date && e.end_date && (
+                          <button type="button" className="btn btn-outline-primary btn-sm" data-justify={e.id ?? i}
+                            onClick={() => setJustify({ start: e.start_date!, end: e.end_date! })}>
+                            {t('presences.student.justify', { defaultValue: 'Justifier' })}
+                          </button>
+                        )}
                       </li>
                     ))}
                   </ul>
@@ -110,8 +126,8 @@ export function MonSuivi() {
           })}
         </div>
       )}
-      {isParent && rights.createStatement && childId && (
-        <StatementForm structureId={structureId} studentId={childId} studentName={children.find((c) => c.id === childId)?.displayName ?? ''} />
+      {canDeclare && childId && (
+        <StatementForm structureId={statementStructureId} studentId={childId} studentName={child?.displayName ?? ''} justify={justify} onJustifyEnd={() => setJustify(null)} />
       )}
     </div>
   );

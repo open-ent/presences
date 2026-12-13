@@ -30,6 +30,9 @@ export interface RawStatement {
   start_at: string;
   end_at: string;
   description?: string;
+  /** Motif choisi par la famille dans la liste de l'établissement, et son libellé. */
+  reason_id?: number | null;
+  reason_label?: string | null;
   attachment_id?: string | null;
   treated_at?: string | null;
 }
@@ -47,12 +50,14 @@ export interface StatementForm {
   startTime: string;
   endTime: string;
   fullDay: boolean;
+  /** Motif choisi dans la liste (identifiant), vide si aucun. */
+  reasonId: string;
   description: string;
   file: File | null;
 }
 
 export const emptyStatementForm = (structureId: string, studentId: string, today: string): StatementForm => ({
-  structureId, studentId, startDate: today, endDate: today, startTime: '08:00', endTime: '17:00', fullDay: false, description: '', file: null,
+  structureId, studentId, startDate: today, endDate: today, startTime: '08:00', endTime: '17:00', fullDay: false, reasonId: '', description: '', file: null,
 });
 
 const full = (t: string) => (t.length === 5 ? `${t}:00` : t);
@@ -64,12 +69,25 @@ export function statementPeriod(f: StatementForm, firstStart?: string, lastEnd?:
   return { start: `${f.startDate} ${full(st)}`, end: `${f.endDate} ${full(en)}` };
 }
 
-/** Erreur de saisie (clé), `null` si la déclaration est valide : période cohérente et non passée. */
-export function statementError(f: StatementForm, today: string, firstStart?: string, lastEnd?: string): 'student' | 'past' | 'period' | null {
+/**
+ * Erreur de saisie (clé), `null` si la déclaration est valide : période cohérente et non passée. `allowPast` lève la
+ * seconde règle quand le responsable justifie une absence déjà relevée (forcément passée).
+ */
+export function statementError(f: StatementForm, today: string, firstStart?: string, lastEnd?: string, allowPast = false): 'student' | 'past' | 'period' | null {
   if (!f.studentId) return 'student';
-  if (f.startDate < today || f.endDate < today) return 'past';
+  if (!allowPast && (f.startDate < today || f.endDate < today)) return 'past';
   const { start, end } = statementPeriod(f, firstStart, lastEnd);
   return start < end ? null : 'period';
+}
+
+/** Absence relevée par l'établissement, que le responsable justifie (dates serveur « YYYY-MM-DD HH:mm:ss » ou ISO). */
+export interface AbsenceToJustify { start: string; end: string }
+
+const hhmmOf = (d: string): string => /[T ](\d{2}:\d{2})/.exec(d)?.[1] ?? '';
+
+/** Période du formulaire reprise d'une absence à justifier : mêmes jours et heures, hors « journée entière ». */
+export function justificationPeriod(a: AbsenceToJustify): Pick<StatementForm, 'startDate' | 'endDate' | 'startTime' | 'endTime' | 'fullDay'> {
+  return { startDate: a.start.slice(0, 10), endDate: a.end.slice(0, 10), startTime: hhmmOf(a.start) || '08:00', endTime: hhmmOf(a.end) || '17:00', fullDay: false };
 }
 
 /** Champs du formulaire multipart (le fichier ajoute `/attachment` à l'adresse). */
@@ -80,9 +98,15 @@ export function statementFormData(f: StatementForm, firstStart?: string, lastEnd
   data.append('student_id', f.studentId);
   data.append('start_at', start);
   data.append('end_at', end);
+  if (f.reasonId) data.append('reason_id', f.reasonId);
   data.append('description', f.description);
   if (f.file) data.append('file', f.file);
   return data;
+}
+
+/** Motif affiché d'une déclaration : libellé du motif choisi, puis précisions libres (« — » si rien). */
+export function statementReasonText(s: RawStatement): string {
+  return [s.reason_label, s.description].filter((x) => !!x && x.trim() !== '').join(' — ') || '—';
 }
 
 export const STATEMENT_ERRORS: Record<string, string> = {

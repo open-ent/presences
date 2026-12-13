@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { emptyStatementForm, isTreated, statementError, statementFormData, statementParams, statementPeriod, attachmentUrl } from './statements';
+import { emptyStatementForm, isTreated, statementError, statementFormData, statementParams, statementPeriod, statementReasonText, justificationPeriod, attachmentUrl } from './statements';
 
 describe('statements', () => {
   it('masque les traitées par défaut, comme l’AngularJS', () => {
@@ -32,5 +32,27 @@ describe('statements', () => {
     expect(d.get('description')).toBe('Rendez-vous médical');
     expect((d.get('file') as File).name).toBe('justificatif.pdf');
     expect(statementFormData(emptyStatementForm('s1', 'e1', '2026-10-22')).has('file')).toBe(false);
+  });
+  it('joint le motif choisi dans la liste, seulement s’il y en a un', () => {
+    const base = emptyStatementForm('s1', 'e1', '2026-10-22');
+    expect(base.reasonId).toBe('');
+    expect(statementFormData(base).has('reason_id')).toBe(false);
+    const d = statementFormData({ ...base, reasonId: '12', description: 'Fièvre' });
+    expect(d.get('reason_id')).toBe('12');
+    expect(d.get('description')).toBe('Fièvre');
+  });
+  it('affiche le motif choisi puis les précisions', () => {
+    const s = { id: 1, start_at: '', end_at: '' };
+    expect(statementReasonText({ ...s, reason_label: 'Maladie de l’enfant', description: 'Fièvre' })).toBe('Maladie de l’enfant — Fièvre');
+    expect(statementReasonText({ ...s, reason_label: 'Maladie de l’enfant', description: '' })).toBe('Maladie de l’enfant');
+    expect(statementReasonText({ ...s, reason_label: null, description: 'Rendez-vous' })).toBe('Rendez-vous');
+    expect(statementReasonText(s)).toBe('—');
+  });
+  it('justifier une absence relevée : reprend sa période et accepte une date passée', () => {
+    expect(justificationPeriod({ start: '2026-12-10 08:30:00', end: '2026-12-10 11:45:00' })).toEqual({ startDate: '2026-12-10', endDate: '2026-12-10', startTime: '08:30', endTime: '11:45', fullDay: false });
+    expect(justificationPeriod({ start: '2026-12-10T13:30:00.000', end: '2026-12-11T16:30:00.000' })).toMatchObject({ startDate: '2026-12-10', endDate: '2026-12-11', startTime: '13:30', endTime: '16:30' });
+    const f = { ...emptyStatementForm('s1', 'e1', '2026-12-12'), ...justificationPeriod({ start: '2026-12-10 08:30:00', end: '2026-12-10 11:45:00' }) };
+    expect(statementError(f, '2026-12-12')).toBe('past');
+    expect(statementError(f, '2026-12-12', undefined, undefined, true)).toBeNull();
   });
 });

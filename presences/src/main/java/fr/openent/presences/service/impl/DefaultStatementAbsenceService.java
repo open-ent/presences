@@ -1,10 +1,12 @@
 package fr.openent.presences.service.impl;
 
 import fr.openent.presences.Presences;
+import fr.openent.presences.common.helper.FutureHelper;
 import fr.openent.presences.common.helper.WorkflowHelper;
 import fr.openent.presences.common.service.UserService;
 import fr.openent.presences.common.service.impl.DefaultUserService;
 import fr.openent.presences.core.constants.*;
+import fr.openent.presences.enums.ReasonType;
 import fr.openent.presences.enums.WorkflowActions;
 import fr.openent.presences.model.StatementAbsence;
 import fr.openent.presences.service.StatementAbsenceService;
@@ -145,14 +147,69 @@ public class DefaultStatementAbsenceService implements StatementAbsenceService {
     }
 
 
+    @Override
+    public Future<JsonArray> getStatementReasons(String structureId) {
+        Promise<JsonArray> promise = Promise.promise();
+        // Motifs d'absence de l'établissement (et motifs communs « -1 ») que la vie scolaire n'a pas masqués : ce
+        // sont ceux qu'elle propose elle-même à la saisie. Les motifs de retard ne concernent pas une déclaration.
+        String query = "SELECT id, label FROM " + Presences.dbSchema + ".reason" +
+                " WHERE (structure_id = ? OR structure_id = '-1') AND id > 0 AND hidden = false AND reason_type_id = ?" +
+                " ORDER BY label ASC";
+        JsonArray params = new JsonArray().add(structureId).add(ReasonType.ABSENCE.getValue());
+        Sql.getInstance().prepared(query, params, SqlResult.validResultHandler(FutureHelper.handlerJsonArray(promise)));
+        return promise.future();
+    }
+
+    @Override
+    public Future<Boolean> isStudentInStructure(String studentId, String structureId) {
+        if (studentId == null || studentId.isEmpty() || structureId == null || structureId.isEmpty()) {
+            return Future.succeededFuture(false);
+        }
+        return userService.getStudents(structureId, Collections.singletonList(studentId), null, null)
+                .map(students -> students.stream()
+                        .map(JsonObject.class::cast)
+                        .anyMatch(student -> studentId.equals(student.getString(Field.ID))));
+    }
+
+    @Override
+    public Future<Void> checkStatementReason(JsonObject body) {
+        Object raw = body.getValue(Field.REASON_ID);
+        if (raw == null || raw.toString().trim().isEmpty()) {
+            body.putNull(Field.REASON_ID);
+            return Future.succeededFuture();
+        }
+        long reasonId;
+        try {
+            reasonId = Long.parseLong(raw.toString().trim());
+        } catch (NumberFormatException e) {
+            return Future.failedFuture("presences.statements.reason.invalid");
+        }
+        return getStatementReasons(body.getString(Field.STRUCTURE_ID))
+                .compose(reasons -> {
+                    boolean allowed = reasons.stream()
+                            .map(JsonObject.class::cast)
+                            .anyMatch(reason -> reason.getLong(Field.ID) != null && reason.getLong(Field.ID) == reasonId);
+                    if (!allowed) {
+                        return Future.failedFuture("presences.statements.reason.invalid");
+                    }
+                    body.put(Field.REASON_ID, (int) reasonId);
+                    return Future.succeededFuture();
+                });
+    }
+
     private String queryGetter(Boolean isCountQuery, Integer page, String limit, String offset, String structure_id, String id, String start_at, String end_at,
                                List<String> student_ids, Boolean is_treated, JsonArray params) {
-        String query = (isCountQuery ? "SELECT COUNT(*) " : "SELECT * ") + " FROM " + Presences.dbSchema + ".statement_absence WHERE structure_id = ? ";
+        // Le libellé du motif choisi par la famille accompagne la déclaration (jointure 0..1 sur la clé du motif :
+        // ne change pas le décompte).
+        String query = (isCountQuery ? "SELECT COUNT(*) " : "SELECT sa.*, r.label AS reason_label ") +
+                " FROM " + Presences.dbSchema + ".statement_absence sa" +
+                " LEFT JOIN " + Presences.dbSchema + ".reason r ON r.id = sa.reason_id" +
+                " WHERE sa.structure_id = ? ";
 
         params.add(structure_id);
 
         if (id != null) {
-            query += "AND id = ? ";
+            query += "AND sa.id = ? ";
             params.add(id);
         }
 
@@ -161,25 +218,25 @@ public class DefaultStatementAbsenceService implements StatementAbsenceService {
         // date seule comme minuit et exclut tout justificatif chevauchant le jour même après 00:00.
         // On borne sur la journée complète (00:00:00 → 23:59:59) quand aucune heure n'est fournie.
         if (end_at != null) {
-            query += "AND start_at <= ?::timestamp ";
+            query += "AND sa.start_at <= ?::timestamp ";
             params.add(end_at.length() <= 10 ? end_at + " 23:59:59" : end_at);
         }
 
         if (start_at != null) {
-            query += "AND end_at >= ?::timestamp ";
+            query += "AND sa.end_at >= ?::timestamp ";
             params.add(start_at.length() <= 10 ? start_at + " 00:00:00" : start_at);
         }
 
         if (student_ids != null && student_ids.size() > 0) {
-            query += "AND student_id IN " + Sql.listPrepared(student_ids) + " ";
+            query += "AND sa.student_id IN " + Sql.listPrepared(student_ids) + " ";
             params.addAll(new JsonArray(student_ids));
         }
 
         if (is_treated != null) {
-            query += "AND treated_at " + (is_treated ? "IS NOT NULL " : "IS NULL ");
+            query += "AND sa.treated_at " + (is_treated ? "IS NOT NULL " : "IS NULL ");
         }
 
-        if (!isCountQuery) query += "ORDER BY created_at DESC ";
+        if (!isCountQuery) query += "ORDER BY sa.created_at DESC ";
 
         if (page != null) {
             query += "LIMIT " + Presences.PAGE_SIZE + " ";

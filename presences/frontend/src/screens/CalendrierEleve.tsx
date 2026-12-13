@@ -39,7 +39,9 @@ export function CalendrierEleve() {
   const today = isoDay(new Date());
   const monday = mondayOf(params.get('date') ?? today);
   const [selected, setSelected] = useState<string | null>(null);
-  const [reasonId, setReasonId] = useState('');
+  // Venu d'une déclaration de la famille (« Voir » dans les déclarations), le motif qu'elle a choisi pré-remplit l'absence.
+  const declaredReasonId = params.get('reason_id') ?? '';
+  const [reasonId, setReasonId] = useState(declaredReasonId);
   const [lateTime, setLateTime] = useState('');
   const [lateReason, setLateReason] = useState('');
   const [lateComment, setLateComment] = useState('');
@@ -56,6 +58,7 @@ export function CalendrierEleve() {
   const courses = coursesQuery.data ?? [];
   const absences = absencesQuery.data ?? [];
   const reasons = visibleByLabel(reasonsQuery.data ?? []).filter((r) => r.reason_type_id === undefined || r.reason_type_id === 1);
+  const declaredReason = reasons.find((r) => String(r.id) === declaredReasonId);
   const reasonLabel = (id?: number | null) => reasonsQuery.data?.find((r) => r.id === id)?.label ?? '';
   const classmates = classmatesQuery.data ?? [];
   const idx = classmates.findIndex((s) => s.id === studentId);
@@ -67,7 +70,7 @@ export function CalendrierEleve() {
   const chosen: CalCourse | undefined = courses.find((c, i) => courseKey(c, i) === selected);
   const chosenAbsences = chosen ? absencesOf(chosen, absences) : [];
 
-  const goWeek = (m: string) => { setParams({ date: m }); setSelected(null); };
+  const goWeek = (m: string) => { setParams(declaredReasonId ? { date: m, reason_id: declaredReasonId } : { date: m }); setSelected(null); };
   const goStudent = (id: string) => { navigate(`/calendrier/${id}?date=${monday}`); setSelected(null); };
   const choose = (key: string | null) => {
     setSelected(key);
@@ -81,7 +84,7 @@ export function CalendrierEleve() {
   const invalidate = () => { qc.invalidateQueries({ queryKey: ['pres', 'cal-courses'] }); qc.invalidateQueries({ queryKey: ['pres', 'cal-absences'] }); };
   const createMut = useMutation({
     mutationFn: () => api.createAbsence(structureId, studentId, chosen!.startDate.slice(0, 19).replace('T', ' '), chosen!.endDate.slice(0, 19).replace('T', ' '), reasonId === '' ? null : Number(reasonId)),
-    onSuccess: () => { setReasonId(''); invalidate(); },
+    onSuccess: () => { setReasonId(declaredReasonId); invalidate(); },
   });
   const reasonMut = useMutation({
     mutationFn: (v: { id: number; start: string; end: string; reasonId: number | null }) => api.updateAbsence(v.id, { structureId, owner: user?.userId ?? '', studentId, startDate: v.start, endDate: v.end, reasonId: v.reasonId }),
@@ -240,6 +243,9 @@ export function CalendrierEleve() {
           )}
           {chosen.incident && <p data-incident>{t('presences.register.event_type.incident', { defaultValue: 'Incident' })} : {chosen.incident.description}</p>}
           {(chosen.punishments ?? []).length > 0 && <p data-punishments>{t('presences.register.event_type.punishment', { defaultValue: 'Punition' })} : {(chosen.punishments ?? []).map((p) => p.type?.label).filter(Boolean).join(', ')}</p>}
+          {canManage && declaredReason && (
+            <p className="text-muted mb-8" data-declared-reason>{t('presences.calendar.declared.reason', { defaultValue: 'Motif déclaré par la famille : [[label]]', label: declaredReason.label })}</p>
+          )}
           {chosenAbsences.length > 0 ? (
             <div data-absences>
               {chosenAbsences.map((a) => (
@@ -252,6 +258,12 @@ export function CalendrierEleve() {
                         <option value="">{t('presences.absence.select.empty', { defaultValue: 'Sans motif' })}</option>
                         {reasons.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
                       </select>
+                      {declaredReason && !(a.reason?.id ?? a.reason_id) && (
+                        <button type="button" className="btn btn-outline-primary btn-sm" data-apply-declared-reason={a.id} disabled={reasonMut.isPending}
+                          onClick={() => reasonMut.mutate({ id: a.id, start: a.start_date, end: a.end_date, reasonId: declaredReason.id })}>
+                          {t('presences.calendar.apply.declared.reason', { defaultValue: 'Appliquer le motif déclaré' })}
+                        </button>
+                      )}
                       <button type="button" className="btn btn-outline-danger btn-sm" data-absence-delete={a.id} disabled={deleteMut.isPending} onClick={() => { if (window.confirm(t('presences.absence.delete.confirm', { defaultValue: 'Supprimer cette absence ?' }))) deleteMut.mutate(a.id); }}>{t('presences.delete', { defaultValue: 'Supprimer' })}</button>
                     </>
                   ) : <span>{a.reason?.label ?? t('presences.absence.no.reason', { defaultValue: 'Sans motif' })}</span>}

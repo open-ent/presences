@@ -7,7 +7,7 @@ import { api, PAGE_SIZE } from '../api';
 import { Pager } from '../components/Pager';
 import { PickedStudent, StudentSearch } from '../components/StudentSearch';
 import { QueryErrors } from '../components/QueryErrors';
-import { attachmentUrl, isTreated, statementParams } from '../statements';
+import { attachmentUrl, isTreated, statementParams, statementReasonText } from '../statements';
 import { calendarLink } from '../studentCalendar';
 import { useStructure } from '../structure';
 import { dateFr, heure, schoolYear, todayIso } from '../utils';
@@ -110,7 +110,7 @@ export function Declarations() {
                   <td>
                     {dateFr(s.start_at)} {heure(s.start_at)} → {dateFr(s.end_at) === dateFr(s.start_at) ? '' : `${dateFr(s.end_at)} `}{heure(s.end_at)}
                   </td>
-                  <td>{s.description || '—'}</td>
+                  <td data-statement-reason={s.id}>{statementReasonText(s)}</td>
                   <td>{s.attachment_id ? <a href={attachmentUrl(s)} target="_blank" rel="noreferrer" data-attachment={s.id}>{t('presences.statements.open', { defaultValue: 'Ouvrir' })}</a> : '—'}</td>
                   <td className="text-center">
                     <input
@@ -122,7 +122,7 @@ export function Declarations() {
                       onChange={() => treatMut.mutate({ id: s.id, treated: !isTreated(s) })}
                     />
                   </td>
-                  <td className="text-center">{s.student?.id ? <a href={calendarLink(s.student.id, s.start_at)} data-calendar-link={s.id}>{t('presences.calendar.view.abbr', { defaultValue: 'Voir' })}</a> : '—'}</td>
+                  <td className="text-center">{s.student?.id ? <a href={calendarLink(s.student.id, s.start_at, s.reason_id)} data-calendar-link={s.id}>{t('presences.calendar.view.abbr', { defaultValue: 'Voir' })}</a> : '—'}</td>
                 </tr>
               ))}
             </tbody>
