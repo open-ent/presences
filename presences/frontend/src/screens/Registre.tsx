@@ -36,6 +36,14 @@ import { useStructure } from '../structure';
  * remarque. Chaque action est enregistrée tout de suite ; le registre passe « en cours » à la première saisie et
  * « terminé » avec « Valider l'appel ». Un enseignant voit ses cours par défaut.
  */
+/**
+ * Bouton orange (retard, départ, relance de l'enseignant). Le thème ne décline les boutons pleins
+ * qu'en primary, secondary, tertiary et danger : `btn-warning` retombe sur Bootstrap, dont les
+ * variables sont écrasées par la règle `.btn` du thème, chargée après (fond blanc, texte blanc).
+ * Les utilitaires du socle `bg-warning`, `border-warning` et `text-dark`, en `!important`, l'emportent.
+ */
+const BTN_WARNING = 'bg-warning border-warning text-dark';
+
 const HISTORY_COLOR: Record<string, string> = { '': '#e5e5e5', absence: '#d9534f', lateness: '#f0ad4e', departure: '#5bc0de', remark: '#6f42c1' };
 const NOTIFY = 'fr.openent.presences.controller.CourseController|notify';
 const SEARCH = 'fr.openent.presences.controller.SearchController|searchUsers';
@@ -310,7 +318,7 @@ export function Registre() {
                 {canNotify(register?.start_date ?? openCourse.startDate, register?.state_id, canNotifyRight) && (
                   notified === openCourse.id || register?.notified
                     ? <span className="badge bg-success" data-notified>{t('presences.register.notified', { defaultValue: 'Enseignant notifié' })}</span>
-                    : <button type="button" className="btn btn-sm btn-warning" disabled={notifyMut.isPending} onClick={() => notifyMut.mutate(openCourse)} data-notify>{t('presences.register.notify', { defaultValue: "Notifier l'enseignant" })}</button>
+                    : <button type="button" className={`btn btn-sm ${BTN_WARNING}`} disabled={notifyMut.isPending} onClick={() => notifyMut.mutate(openCourse)} data-notify>{t('presences.register.notify', { defaultValue: "Notifier l'enseignant" })}</button>
                 )}
                 {notifyMut.isError && <span className="text-danger" role="alert" data-notify-error>{t('presences.register.notify.err', { defaultValue: "La notification n'a pas pu être envoyée." })}</span>}
               </div>
@@ -370,7 +378,7 @@ export function Registre() {
                     const left = eventOf(s, EVENT.DEPARTURE);
                     const remark = eventOf(s, EVENT.REMARK);
                     const showRemark = remarkOpen.has(s.id) || !!remark;
-                    const btn = (on: boolean, color: string) => `btn btn-sm btn-${on ? color : 'outline-secondary'}`;
+                    const btn = (on: boolean, color: string) => `btn btn-sm ${on ? (color === 'warning' ? BTN_WARNING : `btn-${color}`) : 'btn-outline-secondary'}`;
                     return (
                       <li key={s.id} className="py-8 border-bottom" data-student={s.id}>
                         <div className="d-flex justify-content-between align-items-center flex-wrap gap-8">
