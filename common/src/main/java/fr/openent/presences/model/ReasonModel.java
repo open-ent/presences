@@ -19,6 +19,8 @@ public class ReasonModel implements IModel<ReasonModel>{
     private boolean regularizedAlertExclude = true;
     private boolean unregularizedAlertExclude = true;
     private boolean latenessAlertExclude = true;
+    /** Proposé aux familles quand elles déclarent une absence (faux pour « Motif non autorisé »). */
+    private boolean familySelectable = true;
 
     public ReasonModel(JsonObject reason) {
         this.id = reason.getInteger(Field.ID, null);
@@ -60,6 +62,15 @@ public class ReasonModel implements IModel<ReasonModel>{
 
     public ReasonModel setLabel(String label) {
         this.label = label;
+        return this;
+    }
+
+    public boolean isFamilySelectable() {
+        return familySelectable;
+    }
+
+    public ReasonModel setFamilySelectable(boolean familySelectable) {
+        this.familySelectable = familySelectable;
         return this;
     }
 

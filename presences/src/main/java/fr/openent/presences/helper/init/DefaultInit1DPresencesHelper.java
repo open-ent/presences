@@ -22,7 +22,7 @@ public class DefaultInit1DPresencesHelper implements IInitPresencesHelper {
         reasons.add(new ReasonModel().setLabel("presences.reasons.init.1d.2").setProving(true).setAbsenceCompliance(true).setReasonTypeId(ReasonType.ABSENCE));
         reasons.add(new ReasonModel().setLabel("presences.reasons.init.1d.3").setProving(true).setAbsenceCompliance(true).setReasonTypeId(ReasonType.ABSENCE));
         reasons.add(new ReasonModel().setLabel("presences.reasons.init.1d.4").setProving(true).setAbsenceCompliance(true).setReasonTypeId(ReasonType.ABSENCE));
-        reasons.add(new ReasonModel().setLabel("presences.reasons.init.1d.5").setProving(true).setAbsenceCompliance(true).setReasonTypeId(ReasonType.ABSENCE));
+        reasons.add(new ReasonModel().setLabel("presences.reasons.init.1d.5").setFamilySelectable(false).setProving(true).setAbsenceCompliance(true).setReasonTypeId(ReasonType.ABSENCE));
 
         //Lateness reason
         reasons.add(new ReasonModel().setLabel("presences.reasons.init.1d.6").setProving(true).setAbsenceCompliance(false).setReasonTypeId(ReasonType.LATENESS));

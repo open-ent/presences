@@ -130,8 +130,8 @@ public class DefaultInitService implements InitService {
             // so the form can legitimately be submitted again on a structure that already owns its reasons.
             query.append("INSERT INTO ")
                     .append(Presences.dbSchema)
-                    .append(".reason(structure_id, label, proving, comment, absence_compliance, reason_type_id)")
-                    .append(" SELECT ?,?,?,'',?,?")
+                    .append(".reason(structure_id, label, proving, comment, absence_compliance, reason_type_id, family_selectable)")
+                    .append(" SELECT ?,?,?,'',?,?,?")
                     .append(" WHERE NOT EXISTS (SELECT 1 FROM ")
                     .append(Presences.dbSchema)
                     .append(".reason WHERE structure_id = ? AND label = ? AND reason_type_id = ?);");
@@ -140,6 +140,7 @@ public class DefaultInitService implements InitService {
                     .add(reasonModel.isProving())
                     .add(reasonModel.isAbsenceCompliance())
                     .add(reasonTypeId)
+                    .add(reasonModel.isFamilySelectable())
                     .add(structure)
                     .add(label)
                     .add(reasonTypeId);

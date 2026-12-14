@@ -151,9 +151,11 @@ public class DefaultStatementAbsenceService implements StatementAbsenceService {
     public Future<JsonArray> getStatementReasons(String structureId) {
         Promise<JsonArray> promise = Promise.promise();
         // Motifs d'absence de l'établissement (et motifs communs « -1 ») que la vie scolaire n'a pas masqués : ce
-        // sont ceux qu'elle propose elle-même à la saisie. Les motifs de retard ne concernent pas une déclaration.
+        // sont ceux qu'elle propose elle-même à la saisie, sauf ceux qui qualifient l'absence au lieu de l'expliquer
+        // (« Motif non autorisé » : family_selectable = false). Les motifs de retard ne concernent pas une déclaration.
         String query = "SELECT id, label FROM " + Presences.dbSchema + ".reason" +
-                " WHERE (structure_id = ? OR structure_id = '-1') AND id > 0 AND hidden = false AND reason_type_id = ?" +
+                " WHERE (structure_id = ? OR structure_id = '-1') AND id > 0 AND hidden = false AND family_selectable" +
+                " AND reason_type_id = ?" +
                 " ORDER BY label ASC";
         JsonArray params = new JsonArray().add(structureId).add(ReasonType.ABSENCE.getValue());
         Sql.getInstance().prepared(query, params, SqlResult.validResultHandler(FutureHelper.handlerJsonArray(promise)));
