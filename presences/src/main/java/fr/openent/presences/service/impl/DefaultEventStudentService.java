@@ -319,8 +319,11 @@ public class DefaultEventStudentService implements EventStudentService {
         Promise<JsonArray> promise = Promise.promise();
         switch (type) {
             case NO_REASON:
+                // Sans motif = reason_id IS NULL, régularisée ou non. Passer `regularized = false` ici
+                // produisait « counsellor_regularisation = false OR reason_id IS NULL » : une absence
+                // motivée mais non régularisée sortait aussi « sans motif » (et y était comptée).
                 eventService.getEventsByStudent(1, studentIds, structureId,
-                        new ArrayList<>(), null, start, end, true, HOUR, false,
+                        new ArrayList<>(), null, start, end, true, HOUR, null,
                         FutureHelper.handlerJsonArray(promise));
                 break;
             case UNREGULARIZED:
@@ -358,8 +361,9 @@ public class DefaultEventStudentService implements EventStudentService {
         Promise<JsonArray> promise = Promise.promise();
         switch (type) {
             case NO_REASON:
+                // Même filtre que la liste : reason_id IS NULL, sans condition de régularisation.
                 eventService.getCountEventByStudent(1, studentIds, structureId, null, 0,
-                        new ArrayList<>(), null, start, end, true, null, false, FutureHelper.handlerJsonArray(promise));
+                        new ArrayList<>(), null, start, end, true, null, null, FutureHelper.handlerJsonArray(promise));
                 break;
             case UNREGULARIZED:
                 eventService.getCountEventByStudent(1, studentIds, structureId, null, 0,
