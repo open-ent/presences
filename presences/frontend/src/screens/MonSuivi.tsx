@@ -1,6 +1,6 @@
 import { useEdificeClient } from '@open-ent/react';
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { api, STUDENT_EVENT_TYPES, StudentEvent, StudentEventType } from '../api';
@@ -10,6 +10,7 @@ import type { AbsenceToJustify } from '../statements';
 import { useRights } from '../rights';
 import { useStructure } from '../structure';
 import { dateFr, heure, schoolYear } from '../utils';
+import { pickChild, readCachedChild, readPreferredChild, rememberChild } from '../parentChild';
 
 /** Profils « famille » : élève (`ELEVE`) et responsable (`PERSRELELEVE`). */
 export const isFamilyProfile = (type?: string) => type === 'ELEVE' || type === 'PERSRELELEVE';
@@ -37,16 +38,32 @@ export function MonSuivi() {
   const year = schoolYear();
   const [start, setStart] = useState(year.start);
   const [end, setEnd] = useState(year.end);
-  const [childId, setChildId] = useState('');
+  // Enfant suivi : choix partagé avec le tableau de bord et les autres applications (préférence `parentChild`).
+  const [childId, setLocalChildId] = useState(() => (user?.type === 'PERSRELELEVE' ? (readCachedChild() ?? '') : ''));
   // Absence sans motif que le responsable choisit de justifier : le formulaire de déclaration en reprend la période.
   const [justify, setJustify] = useState<AbsenceToJustify | null>(null);
   const canDeclare = isParent && rights.createStatement;
 
   const childrenQuery = useQuery({ queryKey: ['pres', 'children', user?.userId], queryFn: () => api.getChildren(user!.userId), enabled: isParent && !!user?.userId });
   const children = childrenQuery.data ?? [];
+  const preferredQuery = useQuery({ queryKey: ['pres', 'shared-child'], queryFn: readPreferredChild, enabled: isParent, staleTime: Infinity });
+  const followed = useRef(false);
   useEffect(() => {
-    if (isParent && !childId && children.length > 0) setChildId(children[0].id);
-  }, [isParent, childId, children]);
+    if (followed.current || !isParent || !preferredQuery.isFetched || children.length === 0) return;
+    followed.current = true;
+    const wanted = preferredQuery.data?.childId;
+    if (wanted && children.some((c) => c.id === wanted)) setLocalChildId(wanted);
+  }, [isParent, preferredQuery.isFetched, preferredQuery.data, children]);
+  // Repli sur le premier enfant, une fois le choix du compte connu (sinon il l'écraserait).
+  useEffect(() => {
+    if (!isParent || children.length === 0 || !preferredQuery.isFetched) return;
+    setLocalChildId((current) => pickChild(children, current));
+  }, [isParent, childId, children, preferredQuery.isFetched]);
+  const setChildId = (id: string) => {
+    setLocalChildId(id);
+    const picked = children.find((c) => c.id === id);
+    rememberChild({ childId: id, structureId: picked?.structureIds?.[0] });
+  };
   const studentId = isParent ? childId : (user?.userId ?? '');
   // La déclaration (et la liste de ses motifs) relève de l'établissement de l'enfant : celui choisi s'il y est inscrit,
   // sinon son premier établissement (cas d'un responsable dont les enfants sont dans deux établissements).
