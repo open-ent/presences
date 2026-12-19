@@ -35,8 +35,8 @@ importers:
         specifier: 23.8.1
         version: 23.8.1
       i18next-http-backend:
-        specifier: 2.4.2
-        version: 2.4.2
+        specifier: 4.0.4
+        version: 4.0.4
       react:
         specifier: 18.3.1
         version: 18.3.1
@@ -666,7 +666,7 @@ packages:
     engines: {node: '>= 10'}
 
   '@open-ent/bootstrap@2.5.30-patched':
-    resolution: {integrity: sha512-GawgICVlI9WhwI2AT+HzZ6/39x/vjLgnGwDvjYsZihk+kJKS65UrX0ispE73E9WGQDoT3baDJLImQTMQbT0LLA==, tarball: https://npm.pkg.github.com/download/@open-ent/bootstrap/2.5.30-patched/9546ad07efc6903290ec27c4f77c2115c65b88f6}
+    resolution: {integrity: sha512-r7cOHQPRfLZ3+KhvpGYUaVdYh2NtZab9nSKU9E1vCdUIYAfHuRpDHejzlJ207PxrkjfKKRPNvZfTmpnaZA3e4g==, tarball: https://npm.pkg.github.com/download/@open-ent/bootstrap/2.5.30-patched/8a13259e9e15869d348fed901463b8c8c9967553}
 
   '@open-ent/client@2.5.30-patched':
     resolution: {integrity: sha512-fh4lWquSyRgrUqQ6d/ok+3G0/RqcA0LTcqcO7uCJrRHasdTds80/aWwGPVZoT469JohOXgkEfvBqN09wmv+Qyg==, tarball: https://npm.pkg.github.com/download/@open-ent/client/2.5.30-patched/9f0c4e5e8750dc44ca074d508ae6aa7c925949c3}
@@ -677,7 +677,7 @@ packages:
       react: ^18.0.0 || ^19.0.0
 
   '@open-ent/react@2.5.30-patched':
-    resolution: {integrity: sha512-PT8L0TKvlc7FnYJpoAS/LwrJRQEwnDunALIVNAuJ1yHSLmm63sxpEzZ7CPe7HOZxJLeuRpJ3gkyt6monW3dsvA==, tarball: https://npm.pkg.github.com/download/@open-ent/react/2.5.30-patched/ee90271caa9d4b059422e62390554bf2fc2d4bc8}
+    resolution: {integrity: sha512-v1aBDU/BcjlQiRp6hx0v4LDifcN23w8b1/w/h8WBC4Rdvi6AAN0eGTEql++/yUeFF956BPWDDNa5ueG1s1FAxg==, tarball: https://npm.pkg.github.com/download/@open-ent/react/2.5.30-patched/2adb33390092cf59d8d1a574cdab25fdc930b7dc}
     peerDependencies:
       '@react-spring/web': 9.7.5
       '@tanstack/react-query': 5.62.7
@@ -690,7 +690,7 @@ packages:
       react-i18next: 14.1.3
 
   '@open-ent/tiptap-extensions@2.5.30-patched':
-    resolution: {integrity: sha512-QBc8qE/lGKoVTlwHl81dION/9vfEbNEeOJLEMgeLVAdM4yUzDaPWQJlYJ3x8Y3sNe8+vVnSVwT7EvtTEi4/lbA==, tarball: https://npm.pkg.github.com/download/@open-ent/tiptap-extensions/2.5.30-patched/3284e90df857ff59f74f40be31a5aa30446850c7}
+    resolution: {integrity: sha512-Cycel+agqSbjCW2jGtJc3aFcv9ai5Fspvr4NBql6NyR1vmXz4xJ1ihzUNu+S4NCz+xMNvyhTvoPnZjFRYOXwEw==, tarball: https://npm.pkg.github.com/download/@open-ent/tiptap-extensions/2.5.30-patched/855338a83e420f90d11912e097b5a436eaa3d60b}
     peerDependencies:
       '@tiptap/core': 2.11.0
       '@tiptap/pm': 2.11.0
@@ -1402,9 +1402,6 @@ packages:
   crelt@1.0.7:
     resolution: {integrity: sha512-aK6BbWfhf4U/wCcLHKPJl/xa6VkVstRaPywWtMKGwuOLc/wZTyQYuoxgvZnNsBvv7Kg3YTBQYYBCggcviQczuA==}
 
-  cross-fetch@4.0.0:
-    resolution: {integrity: sha512-e4a5N8lVvuLgAWgnCrLr2PP0YyDOTHa9H/Rj54dirp61qXnNq46m82bRhNqIA5VccJtWBvPTFRV3TtvHUKPB1g==}
-
   css-what@6.2.2:
     resolution: {integrity: sha512-u/O3vwbptzhMs3L1fQE82ZSLHQQfto5gyZzwteVIEyeaY5Fc7R4dapF/BvRoSYFeqfBk4m0V1Vafq5Pjv25wvA==}
     engines: {node: '>= 6'}
@@ -1646,8 +1643,9 @@ packages:
     resolution: {integrity: sha512-vK9P5/iUfdl95AI+JVyUuIcVtd4ofvtrOr3HNtM2yxC9bnMbEdp3x01OhQNnjb8IJYi38VlTE3mBXwcfvywuSw==}
     engines: {node: '>= 14'}
 
-  i18next-http-backend@2.4.2:
-    resolution: {integrity: sha512-wKrgGcaFQ4EPjfzBTjzMU0rbFTYpa0S5gv9N/d8WBmWS64+IgJb7cHddMvV+tUkse7vUfco3eVs2lB+nJhPo3w==}
+  i18next-http-backend@4.0.4:
+    resolution: {integrity: sha512-nG9OQKvUsPiTVUBg1rCGmvmWhzxC9GOxVbGdTYyejHVMSUjutt1hiBNVSzhB/ZE7keL9Xkb880kUfhDovV5T5g==}
+    engines: {node: '>=18'}
 
   i18next@23.8.1:
     resolution: {integrity: sha512-Yhe6oiJhigSh64ev7nVVywu7vHjuUG41MRmFKNwphbkadqTL1ozZFBQISflY7/ju+gL6I/SPfI1GgWQh1yYArA==}
@@ -3899,12 +3897,6 @@ snapshots:
 
   crelt@1.0.7: {}
 
-  cross-fetch@4.0.0:
-    dependencies:
-      node-fetch: 2.7.0
-    transitivePeerDependencies:
-      - encoding
-
   css-what@6.2.2: {}
 
   cssstyle@4.6.0:
@@ -4176,11 +4168,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  i18next-http-backend@2.4.2:
-    dependencies:
-      cross-fetch: 4.0.0
-    transitivePeerDependencies:
-      - encoding
+  i18next-http-backend@4.0.4: {}
 
   i18next@23.8.1:
     dependencies:
