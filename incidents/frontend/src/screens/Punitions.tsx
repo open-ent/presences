@@ -232,6 +232,7 @@ export function Punitions() {
 
       {creating && (
         <form
+          noValidate
           className="border rounded p-16 mb-24"
           data-punishment-form
           onSubmit={(e) => { e.preventDefault(); setSubmitted(true); if (!err) createMut.mutate(); }}
