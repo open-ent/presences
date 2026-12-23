@@ -275,7 +275,7 @@ export interface PunishmentType {
 
 /** Types de punition/sanction de la structure (GET /incidents/punishments/type). */
 export const getPunishmentTypes = async (structureId: string): Promise<PunishmentType[]> =>
-  json<PunishmentType[]>(await fetch(`/incidents/punishments/type?structureId=${structureId}`, base));
+  json<PunishmentType[]>(await fetch(`/incidents/punishments/type?structure_id=${structureId}`, base));
 
 /** Marque un incident comme traité / non traité (PUT /incidents/incidents/:id).
  *  Le backend valide le body contre le schéma COMPLET : renvoyer l'incident entier,
