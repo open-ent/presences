@@ -1,6 +1,13 @@
 package fr.openent.presences.controller;
 
 import fr.openent.presences.Presences;
+import fr.openent.presences.common.helper.ConfidentialLabelPolicy;
+import fr.openent.presences.common.helper.WorkflowHelper;
+import fr.openent.presences.enums.WorkflowActions;
+import fr.wseduc.webutils.I18n;
+import fr.wseduc.webutils.http.Renders;
+import org.entcore.common.user.UserInfos;
+import org.entcore.common.user.UserUtils;
 import fr.openent.presences.enums.Events;
 import fr.openent.presences.export.RegistryBoardCSVExport;
 import fr.openent.presences.export.RegistryCSVExport;
@@ -51,7 +58,9 @@ public class RegistryController extends ControllerHelper {
         String structureId = params.get("structureId");
         boolean forgottenNotebook = Boolean.parseBoolean(params.get("forgottenNotebook"));
 
-        registryService.get(month, groups, types, structureId, forgottenNotebook, arrayResponseHandler(request));
+        // Libellé d'un motif confidentiel : montré seulement au droit de gestion des motifs
+        UserUtils.getUserInfos(eb, request, user -> registryService.get(month, groups, types, structureId, forgottenNotebook,
+                labelPolicy(request, user), arrayResponseHandler(request)));
     }
 
     @Get("/registry/export")
@@ -73,7 +82,7 @@ public class RegistryController extends ControllerHelper {
         String month = params.get("month");
         String structureId = params.get("structureId");
         boolean forgottenNotebook = Boolean.parseBoolean(params.get("forgottenNotebook"));
-        registryService.getCSV(month, groups, types, structureId, forgottenNotebook, result -> {
+        UserUtils.getUserInfos(eb, request, user -> registryService.getCSV(month, groups, types, structureId, forgottenNotebook, labelPolicy(request, user), result -> {
 
             List<String> csvHeaders = new ArrayList<>(Arrays.asList(
                     "presences.registry.csv.header.student.lastName",
@@ -95,7 +104,13 @@ public class RegistryController extends ControllerHelper {
             rce.setRequest(request);
             rce.setHeader(csvHeaders);
             rce.export();
-        });
+        }));
+    }
+
+    /** Règle du libellé des motifs confidentiels : réel avec le droit de gestion des motifs, sinon « Motif confidentiel ». */
+    private static ConfidentialLabelPolicy labelPolicy(HttpServerRequest request, UserInfos user) {
+        return ConfidentialLabelPolicy.of(WorkflowHelper.hasRight(user, WorkflowActions.MANAGE.toString()),
+                Renders.getHost(request), I18n.acceptLanguage(request));
     }
 
     @Get("/registry/export/new")

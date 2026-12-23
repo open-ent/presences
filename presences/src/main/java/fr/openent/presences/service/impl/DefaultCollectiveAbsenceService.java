@@ -1,5 +1,6 @@
 package fr.openent.presences.service.impl;
 
+import fr.openent.presences.common.helper.ConfidentialLabelPolicy;
 import fr.openent.presences.Presences;
 import fr.openent.presences.common.helper.FutureHelper;
 import fr.openent.presences.common.service.GroupService;
@@ -51,6 +52,12 @@ public class DefaultCollectiveAbsenceService extends DBService implements Collec
     @Override
     public void getCollectives(String structureId, String startDate, String endDate, Long reasonId, Boolean regularized,
                                List<String> audienceNames, Integer page, Handler<AsyncResult<JsonObject>> handler) {
+        getCollectives(structureId, startDate, endDate, reasonId, regularized, audienceNames, page, ConfidentialLabelPolicy.hidden(), handler);
+    }
+
+    @Override
+    public void getCollectives(String structureId, String startDate, String endDate, Long reasonId, Boolean regularized,
+                               List<String> audienceNames, Integer page, ConfidentialLabelPolicy labelPolicy, Handler<AsyncResult<JsonObject>> handler) {
 
         getAudiencesIdsFromNames(structureId, audienceNames)
                 .compose(audienceIds -> getPaginatedCollectives(structureId, startDate, endDate, reasonId, regularized,
@@ -60,6 +67,11 @@ public class DefaultCollectiveAbsenceService extends DBService implements Collec
                         log.error(result.cause());
                         handler.handle(Future.failedFuture(result.cause().getMessage()));
                         return;
+                    }
+                    // Ex. : absence collective « Rendez-vous médical » (confidentiel) → « Motif confidentiel » pour un enseignant
+                    JsonArray all = result.result().getJsonArray("all", new JsonArray());
+                    for (Object collective : all) {
+                        labelPolicy.applyToField((JsonObject) collective, "reason");
                     }
                     handler.handle(Future.succeededFuture(result.result()));
                 });
@@ -962,8 +974,13 @@ public class DefaultCollectiveAbsenceService extends DBService implements Collec
 
     @Override
     public void getCSV(String structureId, String startDate, String endDate, Handler<AsyncResult<JsonArray>> handler) {
+        getCSV(structureId, startDate, endDate, ConfidentialLabelPolicy.hidden(), handler);
+    }
 
-        getCollectives(structureId, startDate, endDate, null, null, null, null, result -> {
+    @Override
+    public void getCSV(String structureId, String startDate, String endDate, ConfidentialLabelPolicy labelPolicy, Handler<AsyncResult<JsonArray>> handler) {
+
+        getCollectives(structureId, startDate, endDate, null, null, null, null, labelPolicy, result -> {
 
             JsonArray collectivesRes = result.result().getJsonArray("all", new JsonArray());
             JsonArray collectives = new JsonArray();

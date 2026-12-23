@@ -1,5 +1,6 @@
 package fr.openent.presences.service;
 
+import fr.openent.presences.common.helper.ConfidentialLabelPolicy;
 import fr.wseduc.webutils.Either;
 import io.vertx.core.Future;
 import io.vertx.core.Handler;
@@ -72,4 +73,16 @@ public interface ReasonService {
      * @param handler   Function handler returning data
      */
     void getReasons(List<Integer> reasonIds, Handler<Either<String, JsonArray>> handler);
+
+    /**
+     * Variante avec règle d'affichage du libellé des motifs confidentiels. Les méthodes sans règle appliquent
+     * {@link ConfidentialLabelPolicy#hidden()} (sûr par défaut : seul le libellé change, ni les identifiants ni les indicateurs).
+     */
+    Future<JsonArray> get(String structureId, Integer reasonTypeId, ConfidentialLabelPolicy policy);
+
+    Future<JsonArray> fetchReason(String structureId, Integer reasonTypeId, ConfidentialLabelPolicy policy);
+
+    Future<JsonArray> fetchAbsenceReason(String structureId, ConfidentialLabelPolicy policy);
+
+    void getReasons(List<Integer> reasonIds, ConfidentialLabelPolicy policy, Handler<Either<String, JsonArray>> handler);
 }

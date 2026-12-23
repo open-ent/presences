@@ -1,6 +1,7 @@
 package fr.openent.presences.controller;
 
 import fr.openent.presences.common.bus.BusResultHandler;
+import fr.openent.presences.common.helper.ConfidentialLabelPolicy;
 import fr.openent.presences.common.helper.FutureHelper;
 import fr.openent.presences.core.constants.Field;
 import fr.openent.presences.enums.*;
@@ -131,7 +132,10 @@ public class EventBusController extends ControllerHelper {
                 structure = body.getString("structure");
                 Integer reason = body.getInteger(Field.REASONTYPE, EventTypeEnum.ABSENCE.getType());
 
-                this.reasonService.fetchReason(structure, reason)
+                // Sans contexte utilisateur : libellé confidentiel masqué (clé « Motif confidentiel ») sauf demande explicite
+                ConfidentialLabelPolicy labelPolicy = body.getBoolean(Field.CAN_SEE_CONFIDENTIAL_LABEL, false)
+                        ? ConfidentialLabelPolicy.visible() : ConfidentialLabelPolicy.hidden();
+                this.reasonService.fetchReason(structure, reason, labelPolicy)
                         .onSuccess(res -> BusResponseHandler.busArrayHandler(message).handle(new Either.Right<>(res)))
                         .onFailure(err -> BusResponseHandler.busArrayHandler(message).handle(new Either.Left<>(err.getMessage())));
                 break;

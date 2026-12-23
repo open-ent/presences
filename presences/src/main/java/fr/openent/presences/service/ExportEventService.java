@@ -1,5 +1,6 @@
 package fr.openent.presences.service;
 
+import fr.openent.presences.common.helper.ConfidentialLabelPolicy;
 import fr.openent.presences.model.*;
 import fr.openent.presences.model.Event.Event;
 import io.vertx.core.AsyncResult;
@@ -31,9 +32,18 @@ public interface ExportEventService {
      * @param followed          followed filter
      * @param handler           Function handler returning data
      */
+    default void getCsvData(String structureId, String startDate, String endDate, List<String> eventType, List<String> listReasonIds,
+                    Boolean noReason, Boolean noReasonLateness, List<String> userId, JsonArray userIdFromClasses, List<String> classes,
+                    List<String> restrictedClasses, Boolean regularized, Boolean followed, Handler<AsyncResult<List<Event>>> handler) {
+        getCsvData(structureId, startDate, endDate, eventType, listReasonIds, noReason, noReasonLateness, userId, userIdFromClasses,
+                classes, restrictedClasses, regularized, followed, ConfidentialLabelPolicy.hidden(), handler);
+    }
+
+    /** Variante avec politique d'affichage du libellé des motifs confidentiels (ex. : enseignant sans droit de gestion → « Motif confidentiel »). */
     void getCsvData(String structureId, String startDate, String endDate, List<String> eventType, List<String> listReasonIds,
                     Boolean noReason, Boolean noReasonLateness, List<String> userId, JsonArray userIdFromClasses, List<String> classes,
-                    List<String> restrictedClasses, Boolean regularized, Boolean followed, Handler<AsyncResult<List<Event>>> handler);
+                    List<String> restrictedClasses, Boolean regularized, Boolean followed, ConfidentialLabelPolicy labelPolicy,
+                    Handler<AsyncResult<List<Event>>> handler);
 
     /**
      * Get events. Will after export this into csv (or PDF)
@@ -80,7 +90,14 @@ public interface ExportEventService {
      */
     Future<JsonObject> getPdfData(Boolean canSeeAllStudent, String domain, String local, String structureId, String startDate, String endDate,
                                   List<String> eventType, List<String> listReasonIds, Boolean noReason, Boolean noReasonLateness, List<String> userId,
-                                  JsonArray userIdFromClasses, Boolean regularized, Boolean followed);
+                                  JsonArray userIdFromClasses, Boolean regularized, Boolean followed, ConfidentialLabelPolicy labelPolicy);
+
+    default Future<JsonObject> getPdfData(Boolean canSeeAllStudent, String domain, String local, String structureId, String startDate, String endDate,
+                                  List<String> eventType, List<String> listReasonIds, Boolean noReason, Boolean noReasonLateness, List<String> userId,
+                                  JsonArray userIdFromClasses, Boolean regularized, Boolean followed) {
+        return getPdfData(canSeeAllStudent, domain, local, structureId, startDate, endDate, eventType, listReasonIds, noReason, noReasonLateness,
+                userId, userIdFromClasses, regularized, followed, ConfidentialLabelPolicy.hidden());
+    }
 
     Future<Pdf> processPdfEvent(JsonObject events);
 }

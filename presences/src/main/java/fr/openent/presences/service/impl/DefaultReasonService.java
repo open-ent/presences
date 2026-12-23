@@ -1,6 +1,7 @@
 package fr.openent.presences.service.impl;
 
 import fr.openent.presences.Presences;
+import fr.openent.presences.common.helper.ConfidentialLabelPolicy;
 import fr.openent.presences.common.helper.FutureHelper;
 import fr.openent.presences.core.constants.Field;
 import fr.openent.presences.enums.ReasonAlertExcludeRulesType;
@@ -27,9 +28,14 @@ public class DefaultReasonService implements ReasonService {
 
     @Override
     public Future<JsonArray> get(String structureId, Integer reasonTypeId) {
+        return get(structureId, reasonTypeId, ConfidentialLabelPolicy.hidden());
+    }
+
+    @Override
+    public Future<JsonArray> get(String structureId, Integer reasonTypeId, ConfidentialLabelPolicy policy) {
         Promise<JsonArray> promise = Promise.promise();
 
-        Future<JsonArray> reasonsFuture = fetchReason(structureId, reasonTypeId);
+        Future<JsonArray> reasonsFuture = fetchReason(structureId, reasonTypeId, policy);
         Future<JsonArray> reasonsUsedFuture = fetchUsedReason(structureId, reasonTypeId);
         Future<JsonArray> reasonAlertRuleFuture = this.fetchReasonAlertRule(reasonTypeId);
 
@@ -119,13 +125,18 @@ public class DefaultReasonService implements ReasonService {
 
     @Override
     public void fetchAbsenceReason(String structureId, Handler<Either<String, JsonArray>> handler) {
-        this.fetchReason(structureId, ReasonType.ABSENCE.getValue())
+        this.fetchReason(structureId, ReasonType.ABSENCE.getValue(), ConfidentialLabelPolicy.hidden())
                 .onSuccess(result -> handler.handle(new Either.Right<>(result)))
                 .onFailure(error -> handler.handle(new Either.Left<>(error.getMessage())));
     }
 
     @Override
     public Future<JsonArray> fetchReason(String structureId, Integer reasonTypeId) {
+        return fetchReason(structureId, reasonTypeId, ConfidentialLabelPolicy.hidden());
+    }
+
+    @Override
+    public Future<JsonArray> fetchReason(String structureId, Integer reasonTypeId, ConfidentialLabelPolicy policy) {
         if (reasonTypeId == null) {
             reasonTypeId = ReasonType.ABSENCE.getValue();
         }
@@ -144,19 +155,41 @@ public class DefaultReasonService implements ReasonService {
 
         Sql.getInstance().prepared(query, params, SqlResult.validResultHandler(FutureHelper.handlerJsonArray(promise)));
 
-        return promise.future();
+        // Libellé d'un motif confidentiel masqué sauf pour qui a le droit de gestion des motifs
+        return promise.future().map(policy::applyAll);
     }
 
     @Override
     public Future<JsonArray> fetchAbsenceReason(String structureId) {
-        return fetchReason(structureId, ReasonType.ABSENCE.getValue());
+        return fetchReason(structureId, ReasonType.ABSENCE.getValue(), ConfidentialLabelPolicy.hidden());
+    }
+
+    @Override
+    public Future<JsonArray> fetchAbsenceReason(String structureId, ConfidentialLabelPolicy policy) {
+        return fetchReason(structureId, ReasonType.ABSENCE.getValue(), policy);
     }
 
     public void getReasons(List<Integer> reasonIds, Handler<Either<String, JsonArray>> handler) {
+        getReasons(reasonIds, ConfidentialLabelPolicy.hidden(), handler);
+    }
+
+    /** Chaque ligne est {@code {id, reason}} où « reason » est le motif sérialisé : le libellé y est masqué si besoin. */
+    @Override
+    public void getReasons(List<Integer> reasonIds, ConfidentialLabelPolicy policy, Handler<Either<String, JsonArray>> handler) {
         String query = "SELECT r.id, to_json(r.*) as reason FROM " + Presences.dbSchema +
                 ".reason r WHERE r.id IN " + Sql.listPrepared(reasonIds);
         JsonArray params = new JsonArray(reasonIds);
-        Sql.getInstance().prepared(query, params, SqlResult.validResultHandler(handler));
+        Sql.getInstance().prepared(query, params, SqlResult.validResultHandler(res -> {
+            if (res.isRight() && !policy.canSeeConfidentialLabel()) {
+                for (Object o : res.right().getValue()) {
+                    JsonObject row = (JsonObject) o;
+                    if (row.getString(Field.REASON) != null) {
+                        row.put(Field.REASON, policy.apply(new JsonObject(row.getString(Field.REASON))).encode());
+                    }
+                }
+            }
+            handler.handle(res);
+        }));
     }
 
     @Override

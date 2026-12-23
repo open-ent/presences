@@ -1,5 +1,6 @@
 package fr.openent.presences.controller.events;
 
+import org.entcore.common.user.UserInfos;
 import fr.openent.presences.Presences;
 import fr.openent.presences.common.export.*;
 import fr.openent.presences.common.helper.*;
@@ -135,7 +136,8 @@ public class EventController extends ControllerHelper {
                                         });
 
                                 eventService.get(structureId, startDate, endDate, startTime, endTime, eventType,
-                                        reasonIds, noAbsenceReason, noLatenessReason, userIds, restrictedClasses, regularized, followed, page, eventsPromise);
+                                        reasonIds, noAbsenceReason, noLatenessReason, userIds, restrictedClasses, regularized, followed, page,
+                                        labelPolicy(request, userInfos), eventsPromise);
                                 eventService.getPageNumber(structureId, startDate, endDate, startTime, endTime, eventType, reasonIds, noAbsenceReason, noLatenessReason, userIds,
                                         regularized, followed, FutureHelper.handlerJsonObject(pageNumberPromise));
 
@@ -169,7 +171,7 @@ public class EventController extends ControllerHelper {
                 .append("SELECT e.id, e.student_id, e.type_id, ")
                 .append("to_char(e.start_date, 'YYYY-MM-DD\"T\"HH24:MI:SS') AS start_date, ")
                 .append("to_char(e.end_date, 'YYYY-MM-DD\"T\"HH24:MI:SS') AS end_date, ")
-                .append("e.reason_id, e.counsellor_regularisation, e.followed, reason.label AS reason_label ")
+                .append("e.reason_id, e.counsellor_regularisation, e.followed, reason.label AS reason_label, reason.confidential AS reason_confidential ")
                 .append("FROM ").append(Presences.dbSchema).append(".event e ")
                 .append("INNER JOIN ").append(Presences.dbSchema).append(".register r ON (r.id = e.register_id AND r.structure_id = ?) ")
                 .append("LEFT JOIN ").append(Presences.dbSchema).append(".reason ON (reason.id = e.reason_id) ")
@@ -181,7 +183,7 @@ public class EventController extends ControllerHelper {
         }
         query.append("ORDER BY e.start_date DESC");
 
-        Sql.getInstance().prepared(query.toString(), params, SqlResult.validResultHandler(sqlRes -> {
+        UserUtils.getUserInfos(eb, request, vieScolaireUser -> Sql.getInstance().prepared(query.toString(), params, SqlResult.validResultHandler(sqlRes -> {
             if (sqlRes.isLeft()) {
                 renderError(request, new JsonObject().put("error", sqlRes.left().getValue()));
                 return;
@@ -195,9 +197,11 @@ public class EventController extends ControllerHelper {
             JsonArray studentIds = new JsonArray();
             for (Object o : events) {
                 JsonObject e = (JsonObject) o;
-                String label = e.getString("reason_label");
-                e.put("reason", label != null ? new JsonObject().put("id", e.getInteger("reason_id")).put("label", label) : null);
+                // Libellé d'un motif confidentiel masqué sauf pour le droit de gestion des motifs
+                String label = labelPolicy(request, vieScolaireUser).label(e.getString("reason_label"), e.getBoolean("reason_confidential"));
+                e.put("reason", e.getString("reason_label") != null ? new JsonObject().put("id", e.getInteger("reason_id")).put("label", label) : null);
                 e.remove("reason_label");
+                e.remove("reason_confidential");
                 String sid = e.getString("student_id");
                 if (sid != null && !studentIds.contains(sid)) studentIds.add(sid);
             }
@@ -222,7 +226,7 @@ public class EventController extends ControllerHelper {
                 }
                 renderJson(request, new JsonObject().put("all", events));
             }));
-        }));
+        })));
     }
 
     @Get("/structures/:structureId/vie-scolaire/presence-rate")
@@ -332,6 +336,7 @@ public class EventController extends ControllerHelper {
                                         .put(Field.REGULARIZED, regularized)
                                         .put(Field.FOLLOWED, followed)
                                         .put(Field.CANSEEALLSTUDENT, canSeeAllStudent)
+                                        .put(Field.CAN_SEE_CONFIDENTIAL_LABEL, WorkflowHelper.hasRight(userInfos, "presences.manage"))
                                         .put(Field.LOCALE, locale)
                                         .put(Field.DOMAIN, domain)
                                         .put(Field.USER, UserInfosHelper.toJSON(userInfos));
@@ -347,11 +352,11 @@ public class EventController extends ControllerHelper {
                                                 if (ExportType.CSV.type().equals(type)) {
                                                     exportEventService.getCsvData(structureId, startDate, endDate, eventType, reasonIds,
                                                             noReason, noReasonLateness, userId, userIdFromClasses,
-                                                            classes, restrictedClasses, regularized, followed, event ->
+                                                            classes, restrictedClasses, regularized, followed, labelPolicy(request, userInfos), event ->
                                                                     exportEventService.processCsvEvent(request, event));
                                                 } else if (ExportType.PDF.type().equals(type)) {
                                                     exportEventService.getPdfData(canSeeAllStudent, domain, locale, structureId, startDate, endDate, eventType, reasonIds,
-                                                                    noReason, noReasonLateness, userId, userIdFromClasses, regularized, followed)
+                                                                    noReason, noReasonLateness, userId, userIdFromClasses, regularized, followed, labelPolicy(request, userInfos))
                                                             .compose(exportEventService::processPdfEvent)
                                                             .onSuccess(res -> request.response()
                                                                     .putHeader("Content-type", "application/pdf; charset=utf-8")
@@ -541,6 +546,11 @@ public class EventController extends ControllerHelper {
                 badRequest(request);
             }
         });
+    }
+
+    /** Libellé d'un motif confidentiel : réel avec le droit de gestion des motifs (vie scolaire, direction), sinon « Motif confidentiel ». */
+    private static ConfidentialLabelPolicy labelPolicy(HttpServerRequest request, UserInfos user) {
+        return ConfidentialLabelPolicy.of(WorkflowHelper.hasRight(user, "presences.manage"), Renders.getHost(request), I18n.acceptLanguage(request));
     }
 
     private Boolean isValidBody(JsonObject event) {

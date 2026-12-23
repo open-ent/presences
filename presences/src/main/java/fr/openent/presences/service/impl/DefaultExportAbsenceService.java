@@ -1,5 +1,6 @@
 package fr.openent.presences.service.impl;
 
+import fr.openent.presences.common.helper.ConfidentialLabelPolicy;
 import fr.openent.presences.common.helper.DateHelper;
 import fr.openent.presences.common.service.ExportPDFService;
 import fr.openent.presences.common.service.impl.DefaultUserService;
@@ -37,11 +38,20 @@ public class DefaultExportAbsenceService extends DBService implements ExportAbse
                                    List<String> audienceIds, List<String> studentIds, List<Integer> reasonIds,
                                    String startAt, String endAt, Boolean regularized, Boolean noReason,
                                    Boolean followed, Boolean halfBoarder, Boolean internal) {
+        return generatePdf(domain, local, structureId, teacherId, audienceIds, studentIds, reasonIds, startAt, endAt, regularized,
+                noReason, followed, halfBoarder, internal, ConfidentialLabelPolicy.hidden());
+    }
+
+    @Override
+    public Future<Pdf> generatePdf(String domain, String local, String structureId, String teacherId,
+                                   List<String> audienceIds, List<String> studentIds, List<Integer> reasonIds,
+                                   String startAt, String endAt, Boolean regularized, Boolean noReason,
+                                   Boolean followed, Boolean halfBoarder, Boolean internal, ConfidentialLabelPolicy labelPolicy) {
         Promise<Pdf> promise = Promise.promise();
 
         getAbsencesData(domain, local, structureId, teacherId,
                 audienceIds, studentIds, reasonIds,
-                startAt, endAt, regularized, noReason, followed, halfBoarder, internal)
+                startAt, endAt, regularized, noReason, followed, halfBoarder, internal, labelPolicy)
                 .compose(absences -> {
                     String titleStartAt = DateHelper.getDateString(startAt, DateHelper.YEAR_MONTH_DAY);
                     String titleEndAt = DateHelper.getDateString(endAt, DateHelper.YEAR_MONTH_DAY);
@@ -65,10 +75,10 @@ public class DefaultExportAbsenceService extends DBService implements ExportAbse
     public Future<JsonObject> getAbsencesData(String domain, String local, String structureId, String teacherId,
                                               List<String> audienceIds, List<String> studentIds, List<Integer> reasonIds,
                                               String startAt, String endAt, Boolean regularized, Boolean noReason,
-                                              Boolean followed, Boolean halfBoarder, Boolean internal) {
+                                              Boolean followed, Boolean halfBoarder, Boolean internal, ConfidentialLabelPolicy labelPolicy) {
         Promise<JsonObject> promise = Promise.promise();
 
-        Future<JsonArray> reasonsFuture = reasonService.fetchReason(structureId, EventTypeEnum.ABSENCE.getType());
+        Future<JsonArray> reasonsFuture = reasonService.fetchReason(structureId, EventTypeEnum.ABSENCE.getType(), labelPolicy);
         Future<JsonObject> absencesFuture = absenceService
                 .get(structureId, teacherId, audienceIds, studentIds, reasonIds,
                         startAt, endAt, regularized, noReason, followed, halfBoarder, internal, null);

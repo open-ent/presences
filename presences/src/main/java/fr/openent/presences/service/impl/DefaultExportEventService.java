@@ -1,5 +1,6 @@
 package fr.openent.presences.service.impl;
 
+import fr.openent.presences.common.helper.ConfidentialLabelPolicy;
 import fr.openent.presences.common.helper.DateHelper;
 import fr.openent.presences.common.helper.EventsHelper;
 import fr.openent.presences.common.helper.PersonHelper;
@@ -58,7 +59,8 @@ public class DefaultExportEventService extends DBService implements ExportEventS
     @Override
     public void getCsvData(String structureId, String startDate, String endDate, List<String> eventType,
                            List<String> listReasonIds, Boolean noReason, Boolean noReasonLateness, List<String> userId, JsonArray userIdFromClasses,
-                           List<String> classes, List<String> restrictedClasses, Boolean regularized, Boolean followed, Handler<AsyncResult<List<Event>>> handler) {
+                           List<String> classes, List<String> restrictedClasses, Boolean regularized, Boolean followed, ConfidentialLabelPolicy labelPolicy,
+                           Handler<AsyncResult<List<Event>>> handler) {
         eventService.getEvents(structureId, startDate, endDate, eventType, listReasonIds, noReason, noReasonLateness, userId, userIdFromClasses,
                 regularized, followed, null, eventHandler -> {
                     if (eventHandler.isLeft()) {
@@ -99,7 +101,7 @@ public class DefaultExportEventService extends DBService implements ExportEventS
                         Promise<JsonObject> ownerPromise = Promise.promise();
                         Promise<JsonObject> eventTypePromise = Promise.promise();
 
-                        eventHelper.addReasonsToEvents(events, reasonIds, reasonPromise);
+                        eventHelper.addReasonsToEvents(events, reasonIds, labelPolicy, reasonPromise);
                         eventHelper.addStudentsToEvents(events, studentIds, restrictedClasses, structureId, studentPromise);
                         eventHelper.addOwnerToEvents(events, ownerIds, ownerPromise);
                         eventHelper.addEventTypeToEvents(events, eventTypeIds, eventTypePromise);
@@ -126,7 +128,7 @@ public class DefaultExportEventService extends DBService implements ExportEventS
         Promise<List<Event>> promise = Promise.promise();
 
         getCsvData(structureId, startDate, endDate, eventType, listReasonIds, noReason, noReasonLateness, userId, userIdFromClasses,
-                classes, null, regularized, followed, event -> {
+                classes, null, regularized, followed, ConfidentialLabelPolicy.hidden(), event -> {
                     if (event.failed()) {
                         promise.fail(event.cause().getMessage());
                     } else {
@@ -204,7 +206,7 @@ public class DefaultExportEventService extends DBService implements ExportEventS
     @SuppressWarnings("unchecked")
     public Future<JsonObject> getPdfData(Boolean canSeeAllStudent, String domain, String local, String structureId, String startDate, String endDate,
                                          List<String> eventType, List<String> listReasonIds, Boolean noReason, Boolean noReasonLateness, List<String> userId,
-                                         JsonArray userIdFromClasses, Boolean regularized, Boolean followed) {
+                                         JsonArray userIdFromClasses, Boolean regularized, Boolean followed, ConfidentialLabelPolicy labelPolicy) {
         Promise<JsonObject> promise = Promise.promise();
 
         JsonArray studentIdList;
@@ -220,7 +222,7 @@ public class DefaultExportEventService extends DBService implements ExportEventS
 
         Future<JsonObject> settingsFuture = settingsService.retrieve(structureId);
         Future<JsonObject> slotsSettingsFuture = Viescolaire.getInstance().getSlotProfileSetting(structureId);
-        Future<JsonArray> reasonFuture = reasonService.fetchAbsenceReason(structureId);
+        Future<JsonArray> reasonFuture = reasonService.fetchAbsenceReason(structureId, labelPolicy);
 
         CompositeFuture.all(settingsFuture, slotsSettingsFuture, reasonFuture)
                 .onSuccess(ar -> {

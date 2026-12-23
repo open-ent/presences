@@ -1,5 +1,6 @@
 package fr.openent.presences.service.impl;
 
+import fr.openent.presences.common.helper.ConfidentialLabelPolicy;
 import fr.openent.presences.Presences;
 import fr.openent.presences.common.helper.DateHelper;
 import fr.openent.presences.common.helper.FutureHelper;
@@ -93,6 +94,15 @@ public class DefaultEventService extends DBService implements EventService {
     public void get(String structureId, String startDate, String endDate, String startTime, String endTime,
                     List<String> eventType, List<String> listReasonIds, Boolean noAbsenceReason, Boolean noLatenessReason, List<String> userId,
                     List<String> restrictedClasses, Boolean regularized, Boolean followed, Integer page, Handler<AsyncResult<JsonArray>> handler) {
+        get(structureId, startDate, endDate, startTime, endTime, eventType, listReasonIds, noAbsenceReason, noLatenessReason, userId,
+                restrictedClasses, regularized, followed, page, ConfidentialLabelPolicy.hidden(), handler);
+    }
+
+    @Override
+    public void get(String structureId, String startDate, String endDate, String startTime, String endTime,
+                    List<String> eventType, List<String> listReasonIds, Boolean noAbsenceReason, Boolean noLatenessReason, List<String> userId,
+                    List<String> restrictedClasses, Boolean regularized, Boolean followed, Integer page, ConfidentialLabelPolicy policy,
+                    Handler<AsyncResult<JsonArray>> handler) {
 
         Promise<JsonArray> eventsPromise = Promise.promise();
         Promise<JsonObject> slotsPromise = Promise.promise();
@@ -126,7 +136,7 @@ public class DefaultEventService extends DBService implements EventService {
                 Promise<JsonObject> reasonPromise = Promise.promise();
 
                 absenceService.get(structureId, startDate, endDate, studentIds, FutureHelper.handlerEitherPromise(absencesPromise));
-                eventHelper.addReasonsToEvents(events, reasonIds, reasonPromise);
+                eventHelper.addReasonsToEvents(events, reasonIds, policy, reasonPromise);
 
                 Future.all(absencesPromise.future(), reasonPromise.future()).onComplete(asyncResult -> {
                     if (asyncResult.failed()) {
@@ -272,6 +282,12 @@ public class DefaultEventService extends DBService implements EventService {
 
     @Override
     public void get(String startDate, String endDate, List<Number> eventType, List<String> users, Handler<Either<String, JsonArray>> handler) {
+        get(startDate, endDate, eventType, users, ConfidentialLabelPolicy.hidden(), handler);
+    }
+
+    @Override
+    public void get(String startDate, String endDate, List<Number> eventType, List<String> users, ConfidentialLabelPolicy policy,
+                    Handler<Either<String, JsonArray>> handler) {
         JsonArray params = new JsonArray()
                 .add(startDate)
                 .add(endDate)
@@ -279,7 +295,7 @@ public class DefaultEventService extends DBService implements EventService {
                 .addAll(new JsonArray(users));
 
         String query = "SELECT start_date, end_date, student_id, type_id, " +
-                "counsellor_regularisation, followed, reason_id, reason.label as reason " +
+                "counsellor_regularisation, followed, reason_id, reason.label as reason, reason.confidential AS reason_confidential " +
                 "FROM " + Presences.dbSchema + ".event " +
                 "LEFT JOIN " + Presences.dbSchema + ".reason ON (event.reason_id = reason.id) " +
                 "WHERE start_date >= ? " +
@@ -287,7 +303,17 @@ public class DefaultEventService extends DBService implements EventService {
                 "AND type_id IN " + Sql.listPrepared(eventType) +
                 " AND student_id IN " + Sql.listPrepared(users);
 
-        Sql.getInstance().prepared(query, params, SqlResult.validResultHandler(handler));
+        Sql.getInstance().prepared(query, params, SqlResult.validResultHandler(res -> {
+            if (res.isRight()) {
+                // Libellé d'un motif confidentiel masqué sauf pour qui a le droit de gestion des motifs
+                for (Object o : res.right().getValue()) {
+                    JsonObject row = (JsonObject) o;
+                    row.put(Field.REASON, policy.label(row.getString(Field.REASON), row.getBoolean("reason_confidential")));
+                    row.remove("reason_confidential");
+                }
+            }
+            handler.handle(res);
+        }));
     }
 
     private String getEventsQuery(String structureId, String startDate, String endDate, List<String> eventType,
