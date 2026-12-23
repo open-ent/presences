@@ -78,21 +78,29 @@ public class DefaultSettingsService implements SettingsService {
             return;
         }
 
+        // Le modèle doit appartenir à l'établissement du gestionnaire (celui du corps, contrôlé par Manage) et ne change
+        // jamais d'établissement. Exemple : le gestionnaire de A modifiant l'identifiant d'un modèle de B ne touche aucune ligne.
         String query = "UPDATE " + Massmailing.dbSchema + ".template " +
-                "SET structure_id = ?, name = ?, content = ?, type = ?, category = ? " +
-                "WHERE id = ? " +
+                "SET name = ?, content = ?, type = ?, category = ? " +
+                "WHERE id = ? AND structure_id = ? " +
                 "RETURNING " + returningValues;
 
         JsonArray params = new JsonArray()
-                .add(template.getString("structure_id"))
                 .add(template.getString("name"))
                 .add(content)
                 .add(type)
                 .add(category)
-                .add(id);
+                .add(id)
+                .add(template.getString("structure_id"));
 
-        Sql.getInstance().prepared(query, params, SqlResult.validUniqueResultHandler(handler));
-
+        // Aucune ligne mise à jour (modèle inexistant ou d'un autre établissement) : refus explicite plutôt qu'un « succès » vide.
+        Sql.getInstance().prepared(query, params, SqlResult.validUniqueResultHandler(result -> {
+            if (result.isRight() && result.right().getValue().isEmpty()) {
+                handler.handle(new Either.Left<>("Template not found for this structure"));
+            } else {
+                handler.handle(result);
+            }
+        }));
     }
 
     @Override

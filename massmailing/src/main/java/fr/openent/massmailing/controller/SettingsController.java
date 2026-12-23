@@ -36,6 +36,9 @@ public class SettingsController extends ControllerHelper {
     }
 
     @Get("/settings/templates/:type")
+    // RESOURCE obligatoire : le framework n'exécute un @ResourceFilter que sur une route @SecuredAction de ce type.
+    // Exemple : sans elle, un gestionnaire de l'établissement A lisait les modèles de B avec ?structure=B.
+    @SecuredAction(value = "", type = ActionType.RESOURCE)
     @ResourceFilter(CanAccessMassMailing.class)
     @ApiDoc("Get all templates for given types")
     public void getAllTemplates(HttpServerRequest request) {
