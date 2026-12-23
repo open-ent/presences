@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN"
+        "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="fr" lang="fr">
+
+<head>
+    <title>{{#i18n}}presences.register.sheet.title{{/i18n}}</title>
+    <style type="text/css">
+        /* Paysage : la feuille a 5 colonnes + observations. */
+        @page { size: A4 landscape; margin: 12mm; }
+        body { font-family: sans-serif; font-size: 12px; }
+        h1 { font-size: 18px; margin: 0 0 8px 0; }
+        .info td { padding: 2px 16px 2px 0; border: none; }
+        table.sheet { border-collapse: collapse; width: 100%; margin-top: 10px; }
+        /* En-tête répété sur chaque page quand la liste dépasse une page (plus de 40 élèves). */
+        table.sheet thead { display: table-header-group; }
+        table.sheet tr { page-break-inside: avoid; }
+        table.sheet th, table.sheet td { border: 1px solid #999; padding: 5px 6px; }
+        table.sheet th { background: #eee; text-align: left; }
+        .box { text-align: center; width: 70px; font-weight: bold; }
+        .num { width: 26px; text-align: right; }
+        .exempt { font-style: italic; }
+    </style>
+</head>
+
+<body>
+    <h1>{{#i18n}}presences.register.sheet.title{{/i18n}}</h1>
+    <table class="info">
+        <tr>
+            <td><strong>{{#i18n}}presences.register.sheet.class{{/i18n}}</strong> : {{groups}}</td>
+            <td><strong>{{#i18n}}presences.register.sheet.subject{{/i18n}}</strong> : {{subject}}</td>
+            <td><strong>{{#i18n}}presences.register.sheet.teacher{{/i18n}}</strong> : {{teachers}}</td>
+        </tr>
+        <tr>
+            <td><strong>{{#i18n}}presences.register.sheet.date{{/i18n}}</strong> : {{date}}</td>
+            <td><strong>{{#i18n}}presences.register.sheet.schedule{{/i18n}}</strong> : {{schedule}}</td>
+            <td><strong>{{#i18n}}presences.register.sheet.count{{/i18n}}</strong> : {{studentCount}}</td>
+        </tr>
+    </table>
+
+    <table class="sheet">
+        <thead>
+        <tr>
+            <th class="num">#</th>
+            <th>{{#i18n}}presences.register.sheet.student{{/i18n}}</th>
+            <th class="box">{{#i18n}}presences.register.sheet.present{{/i18n}}</th>
+            <th class="box">{{#i18n}}presences.register.sheet.absent{{/i18n}}</th>
+            <th class="box">{{#i18n}}presences.register.sheet.late{{/i18n}}</th>
+            <th>{{#i18n}}presences.register.sheet.remarks{{/i18n}}</th>
+        </tr>
+        </thead>
+        <tbody>
+        {{#students}}
+        <tr>
+            <td class="num">{{index}}</td>
+            <td>{{name}}</td>
+            <td class="box">{{present}}</td>
+            <td class="box">{{absent}}</td>
+            <td class="box">{{late}}</td>
+            <td>{{#exempted}}<span class="exempt">{{#i18n}}presences.register.sheet.exempted{{/i18n}}</span> {{/exempted}}{{remark}}</td>
+        </tr>
+        {{/students}}
+        </tbody>
+    </table>
+</body>
+
+</html>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { absenceBlocked, attenders, canNotify, EVENT, eventOf, groupStudents, historyClass, isCurrentSlot, isFutureCourse, nowOnDay, shiftDay, sqlDate, stateKey, summary, timeOf, withTime } from './register';
+import { absenceBlocked, attenders, canNotify, EVENT, eventOf, groupStudents, historyClass, isCurrentSlot, isFutureCourse, nowOnDay, registerSheetUrl, shiftDay, sqlDate, stateKey, summary, timeOf, withTime } from './register';
 
 describe('formats de date du registre', () => {
   it('sqlDate normalise le format ISO', () => {
@@ -93,5 +93,16 @@ describe('canNotify', () => {
     expect(canNotify('2026-10-23T09:50:00', 1, true, now)).toBe(false);
     expect(canNotify('2026-10-21T08:00:00', 1, true, now)).toBe(false);
     expect(canNotify(undefined, 1, true, now)).toBe(false);
+  });
+});
+
+describe('feuille d\'appel imprimable', () => {
+  it('registerSheetUrl encode la matière', () => {
+    expect(registerSheetUrl(12, 'Mathématiques')).toBe('/presences/registers/12/export/pdf?subject=Math%C3%A9matiques');
+    expect(registerSheetUrl(12, 'A&B')).toBe('/presences/registers/12/export/pdf?subject=A%26B');
+  });
+  it('registerSheetUrl sans matière', () => {
+    expect(registerSheetUrl(12)).toBe('/presences/registers/12/export/pdf');
+    expect(registerSheetUrl(12, '')).toBe('/presences/registers/12/export/pdf');
   });
 });
