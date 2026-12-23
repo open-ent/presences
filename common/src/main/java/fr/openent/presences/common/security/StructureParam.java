@@ -1,4 +1,4 @@
-package fr.openent.presences.security;
+package fr.openent.presences.common.security;
 
 /**
  * Établissement demandé par une requête : les routes et le front envoient « structureId » (ex. /structures/:structureId/...

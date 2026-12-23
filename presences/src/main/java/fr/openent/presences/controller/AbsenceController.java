@@ -9,7 +9,7 @@ import fr.openent.presences.enums.Markers;
 import fr.openent.presences.enums.WorkflowActionsCouple;
 import fr.openent.presences.export.AbsencesCSVExport;
 import fr.openent.presences.security.AbsenceRight;
-import fr.openent.presences.security.StructureParam;
+import fr.openent.presences.common.security.StructureParam;
 import fr.openent.presences.security.CreateEventRight;
 import fr.openent.presences.security.Manage;
 import fr.openent.presences.security.ManageAbsence;
