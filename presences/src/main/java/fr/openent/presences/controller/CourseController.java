@@ -94,11 +94,23 @@ public class CourseController extends ControllerHelper {
                 });
     }
 
+    /**
+     * Déclaration du droit de workflow « presences.export » (inventaire des rôles, profils, front). Son nom technique
+     * « CourseController|exportCourses » est celui stocké dans les rôles et testé par le front : il ne doit pas changer.
+     * La route réelle est exportCoursesOfStructure : le framework n'exécute un @ResourceFilter que pour une route de type
+     * RESOURCE, jamais pour un droit de workflow (même motif que FakeRight et EventController « /rights/read/events »).
+     */
+    @Get("/rights/courses/export")
+    @SecuredAction(Presences.EXPORT)
+    public void exportCourses(HttpServerRequest request) {
+        request.response().setStatusCode(501).end();
+    }
+
     @Get("/courses/export")
     @ApiDoc("Export courses")
     @ResourceFilter(CourseExportRight.class)
-    @SecuredAction(Presences.EXPORT)
-    public void exportCourses(HttpServerRequest request) {
+    @SecuredAction(value = "", type = ActionType.RESOURCE)
+    public void exportCoursesOfStructure(HttpServerRequest request) {
         MultiMap params = request.params();
         if (!courseHelper.checkParams(params)) {
             badRequest(request);
