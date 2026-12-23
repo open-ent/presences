@@ -58,7 +58,7 @@ public class DefaultSettingsServiceTest {
         Async async = ctx.async();
 
         String expectedQuery = "SELECT id, name, content, type, structure_id, category FROM massmailing.template" +
-                " WHERE structure_id = ? AND type = ?AND ( 0 = 1 OR category = ? OR category = ? OR category = ?);";
+                " WHERE structure_id = ? AND type = ? AND ( 0 = 1 OR category = ? OR category = ? OR category = ?);";
         JsonArray expectedParams = new JsonArray().add("STRUCTURE_ID")
                 .add(MailingType.MAIL.toString())
                 .add("LATENESS")
@@ -75,6 +75,52 @@ public class DefaultSettingsServiceTest {
         });
 
         settingsService.getTemplates(MailingType.MAIL, "STRUCTURE_ID", Arrays.asList("LATENESS", "PUNISHMENT_SANCTION"));
+    }
+
+    private static final String BASE = "SELECT id, name, content, type, structure_id, category FROM massmailing.template WHERE structure_id = ? AND type = ?";
+
+    /** Nombre de « ? » : doit égaler le nombre de paramètres (sinon PostgreSQL rejette la requête). */
+    private static int placeholders(String query) {
+        return query.length() - query.replace("?", "").length();
+    }
+
+    @Test
+    public void testBuildTemplatesQueryAllSeul() {
+        String query = DefaultSettingsService.buildTemplatesQuery(Collections.singletonList("ALL"));
+        org.junit.Assert.assertEquals(BASE + ";", query);
+        JsonArray params = DefaultSettingsService.buildTemplatesParams(MailingType.MAIL, "S", Collections.singletonList("ALL"));
+        org.junit.Assert.assertEquals(placeholders(query), params.size());
+    }
+
+    @Test
+    public void testBuildTemplatesQueryUneCategorie() {
+        // Exemple réel de l'écran d'envoi : category=ABSENCES
+        java.util.List<String> cats = Collections.singletonList("ABSENCES");
+        String query = DefaultSettingsService.buildTemplatesQuery(cats);
+        org.junit.Assert.assertEquals(BASE + " AND ( 0 = 1 OR category = ? OR category = ?);", query);
+        JsonArray params = DefaultSettingsService.buildTemplatesParams(MailingType.MAIL, "S", cats);
+        org.junit.Assert.assertEquals("[\"S\",\"MAIL\",\"ABSENCES\",\"ALL\"]", params.toString());
+        org.junit.Assert.assertEquals(placeholders(query), params.size());
+        org.junit.Assert.assertFalse("espace manquant avant AND", query.contains("?AND"));
+    }
+
+    @Test
+    public void testBuildTemplatesQueryPlusieursCategories() {
+        java.util.List<String> cats = Arrays.asList("LATENESS", "ABSENCES", "PUNISHMENT_SANCTION");
+        String query = DefaultSettingsService.buildTemplatesQuery(cats);
+        org.junit.Assert.assertEquals(BASE + " AND ( 0 = 1 OR category = ? OR category = ? OR category = ? OR category = ?);", query);
+        JsonArray params = DefaultSettingsService.buildTemplatesParams(MailingType.SMS, "S", cats);
+        org.junit.Assert.assertEquals("[\"S\",\"SMS\",\"LATENESS\",\"ABSENCES\",\"PUNISHMENT_SANCTION\",\"ALL\"]", params.toString());
+        org.junit.Assert.assertEquals(placeholders(query), params.size());
+    }
+
+    @Test
+    public void testBuildTemplatesQueryAllMelangeAvecAutres() {
+        // « ALL,ABSENCES » : pas de filtre, aucun paramètre de catégorie
+        java.util.List<String> cats = Arrays.asList("ALL", "ABSENCES");
+        String query = DefaultSettingsService.buildTemplatesQuery(cats);
+        org.junit.Assert.assertEquals(BASE + ";", query);
+        org.junit.Assert.assertEquals(2, DefaultSettingsService.buildTemplatesParams(MailingType.PDF, "S", cats).size());
     }
 
     @Test
