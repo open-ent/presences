@@ -1,5 +1,6 @@
 package fr.openent.presences.service.impl;
 
+import fr.wseduc.webutils.collections.SharedDataHelper;
 import fr.openent.presences.Presences;
 import fr.openent.presences.db.DB;
 import fr.openent.presences.db.DBService;
@@ -39,12 +40,15 @@ public class DefaultRegisterServiceTest extends DBService {
 
     @Before
     public void setUp() throws NoSuchFieldException {
+        // Le constructeur de la fabrique crée DefaultWorkspaceService -> FolderManager -> SharedDataHelper.getLocal :
+        // sans init(vertx) -> NullPointerException « this.vertx is null » (en prod, le démarrage d'entcore l'initialise).
         vertx = Vertx.vertx();
+        SharedDataHelper.getInstance().init(vertx);
         DB.getInstance().init(neo4j, sql, null);
         FieldSetter.setField(neo4j, neo4j.getClass().getDeclaredField("database"), neo4jRest);
         Sql.getInstance().init(vertx.eventBus(), "fr.openent.presences");
         this.commonPresencesServiceFactory = new CommonPresencesServiceFactory(Vertx.vertx(),
-                new StorageFactory(Vertx.vertx(), null).getStorage(), new JsonObject(), "");
+                new StorageFactory(vertx, io.vertx.core.Promise.promise()).getStorage(), new JsonObject(), "");
         this.registerService = new DefaultRegisterService(commonPresencesServiceFactory);
     }
 
