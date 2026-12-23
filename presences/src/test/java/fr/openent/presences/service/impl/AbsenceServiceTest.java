@@ -69,7 +69,7 @@ public class AbsenceServiceTest extends DBService {
                     "SELECT id, start_date, end_date, student_id, reason_id, counsellor_regularisation, followed, " +
                             " structure_id, owner FROM " + Presences.dbSchema + ".absence WHERE structure_id = ?" +
                             " AND student_id IN (?,?) AND ((reason_id IN (?,?))) AND (counsellor_regularisation = false) " +
-                            " AND end_date > ?  AND start_date < ?  ORDER BY start_date DESC LIMIT ? OFFSET ?");
+                            " AND end_date > ?::timestamp  AND start_date < ?::timestamp  ORDER BY start_date DESC LIMIT ? OFFSET ?");
 
             ctx.assertEquals(params, new JsonArray()
                     .add(STRUCTURE_ID)
@@ -187,12 +187,12 @@ public class AbsenceServiceTest extends DBService {
         String expected = String.format("SELECT COUNT(*)" +
                         " FROM (SELECT DISTINCT student_id " +
                         " FROM presences.absence a " +
-                        " WHERE structure_id = ? AND a.start_date < ? AND a.end_date > ? AND student_id in %s " +
+                        " WHERE structure_id = ? AND a.start_date < ?::timestamp AND a.end_date > ?::timestamp AND student_id in %s " +
                         " UNION DISTINCT " +
                         " SELECT DISTINCT student_id " +
                         " FROM presences.event a " +
                         " INNER JOIN presences.register r on a.register_id = r.id " +
-                        " WHERE structure_id = ? AND a.start_date < ? AND a.end_date > ? AND student_id in %s) " +
+                        " WHERE structure_id = ? AND a.start_date < ?::timestamp AND a.end_date > ?::timestamp AND student_id in %s) " +
                         " as student_ids ", preparedStudentIds, preparedStudentIds
         );
 
@@ -220,12 +220,12 @@ public class AbsenceServiceTest extends DBService {
         String expected = "SELECT COUNT(*)" +
                         " FROM (SELECT DISTINCT student_id " +
                         " FROM presences.absence a " +
-                        " WHERE structure_id = ? AND a.start_date < ? AND a.end_date > ? " +
+                        " WHERE structure_id = ? AND a.start_date < ?::timestamp AND a.end_date > ?::timestamp " +
                         " UNION DISTINCT " +
                         " SELECT DISTINCT student_id " +
                         " FROM presences.event a " +
                         " INNER JOIN presences.register r on a.register_id = r.id " +
-                        " WHERE structure_id = ? AND a.start_date < ? AND a.end_date > ?) " +
+                        " WHERE structure_id = ? AND a.start_date < ?::timestamp AND a.end_date > ?::timestamp) " +
                         " as student_ids ";
 
         Mockito.doAnswer((Answer<Void>) invocation -> {

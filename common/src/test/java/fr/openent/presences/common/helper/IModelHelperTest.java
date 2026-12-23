@@ -164,16 +164,20 @@ public class IModelHelperTest {
         LinkedHashMap<Object, Object> linkedHashMap4 = new LinkedHashMap<>();
         linkedHashMap.put("my_name", "name1");
         linkedHashMap2.put("my_name", "name2");
-        //Is instance is not a MyOtherIModel, so it will not be added to the list
-        linkedHashMap3.put("my_name", new MyClass());
+        // Vert.x 4 : JsonObject.getString convertit toute valeur par toString() (Vert.x 3 levait une
+        // ClassCastException, d'où l'ancien « non ajouté à la liste ») : l'élément est donc conservé,
+        // avec myName = "…IModelHelperTest$MyClass@1a2b" (ex. ici myClass.toString()).
+        MyClass myClass = new MyClass();
+        linkedHashMap3.put("my_name", myClass);
         linkedHashMap4.put(3, "name3");
 
         List<MyOtherIModel> list = IModelHelper.toList(new JsonArray(Arrays.asList(linkedHashMap, linkedHashMap2, linkedHashMap3,
                 linkedHashMap4)), MyOtherIModel.class);
 
-        ctx.assertEquals(list.size(), 3);
+        ctx.assertEquals(list.size(), 4);
         ctx.assertEquals(list.get(0).myName, "name1");
         ctx.assertEquals(list.get(1).myName, "name2");
-        ctx.assertEquals(list.get(2).myName, null);
+        ctx.assertEquals(list.get(2).myName, myClass.toString());
+        ctx.assertEquals(list.get(3).myName, null);
     }
 }

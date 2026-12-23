@@ -79,13 +79,15 @@ public class DefaultRegisterServiceTest extends DBService {
     @Test
     public void testGetFirstCounsellorId(TestContext ctx) throws Exception {
 
+        // Forme actuelle : regex sans lookahead (c915b674, délai regex ArcadeDB) et recherche ancrée sur
+        // l'établissement (b5dad9b0), ex. (s)<-[:DEPENDS]-(:ProfileGroup)<-[:IN]-(cpe:User).
         String query = "MATCH (s:Structure {id:$structureId}) " +
-                "OPTIONAL MATCH (cpe:User)-[:IN]->(:ProfileGroup)-[:DEPENDS]->(s) " +
-                "WHERE ANY(function IN cpe.functions WHERE function =~ '.*(?=\\\\$EDUCATION).*(?=EDU).*(?=\\\\$E0030).*') " +
+                "OPTIONAL MATCH (s)<-[:DEPENDS]-(:ProfileGroup)<-[:IN]-(cpe:User) " +
+                "WHERE ANY(function IN cpe.functions WHERE function =~ '.*\\\\$EDUCATION.*\\\\$E0030.*') " +
                 "WITH s, collect(cpe.id)[0] AS cpeId " +
-                "OPTIONAL MATCH (dir:User)-[:IN]->(:FunctionGroup {filter:'DIRECTION-Func'})-[:DEPENDS]->(s) " +
+                "OPTIONAL MATCH (s)<-[:DEPENDS]-(:FunctionGroup {filter:'DIRECTION-Func'})<-[:IN]-(dir:User) " +
                 "WITH s, cpeId, collect(dir.id)[0] AS dirId " +
-                "OPTIONAL MATCH (adml:User)-[:IN]->(:FunctionGroup {filter:'AdminLocal'})-[:DEPENDS]->(s) " +
+                "OPTIONAL MATCH (s)<-[:DEPENDS]-(:FunctionGroup {filter:'AdminLocal'})<-[:IN]-(adml:User) " +
                 "WITH coalesce(cpeId, dirId, collect(adml.id)[0]) AS id " +
                 "WHERE id IS NOT NULL " +
                 "RETURN id";
