@@ -345,7 +345,7 @@ export function Registre() {
             {register && (
               <>
                 <p className="mb-8">
-                  <a className="btn btn-outline-primary btn-sm" href={registerSheetUrl(register.id, openCourse.subjectName)} download data-print-sheet>
+                  <a className="btn btn-outline-primary btn-sm" href={registerSheetUrl(registerId!, openCourse.subjectName)} download data-print-sheet>
                     {t('presences.register.sheet.print', { defaultValue: "Imprimer la feuille d'appel" })}
                   </a>
                 </p>
