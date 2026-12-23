@@ -80,6 +80,10 @@ public class PunishmentsCSVExport extends CSVExport {
                 break;
         }
 
+        // Colonne « Sursis » : présente pour TOUTES les catégories (colonnes fixes), vide hors exclusion.
+        // Exemples : exclusion avec 3 jours de sursis -> « Oui (3 jours) » ; sans sursis -> « Non » ; retenue -> vide.
+        line += getSuspension(punishmentCategoryId, fields) + SEPARATOR;
+
         if (punishment.getString("description") == null) {
             line += " " + SEPARATOR;
         } else {
@@ -88,6 +92,17 @@ public class PunishmentsCSVExport extends CSVExport {
         line += punishment.getJsonObject("owner").getString("displayName") + SEPARATOR;
         line += getProcessed(punishment.getBoolean("processed")) + SEPARATOR;
         return line + EOL;
+    }
+
+    private String getSuspension(Integer punishmentCategoryId, JsonObject fields) {
+        if (punishmentCategoryId == null || punishmentCategoryId != 4) return " ";
+        if (!Boolean.TRUE.equals(fields.getBoolean("suspended"))) {
+            return I18n.getInstance().translate("incidents.punishments.csv.suspended.no", domain, locale);
+        }
+        Integer days = fields.getInteger("suspended_days");
+        String yes = I18n.getInstance().translate("incidents.punishments.csv.suspended.yes", domain, locale);
+        return days == null ? yes : yes + " (" + days + " " +
+                I18n.getInstance().translate("incidents.punishments.csv.suspended.days", domain, locale) + ")";
     }
 
     private String getProcessed(boolean processed) {

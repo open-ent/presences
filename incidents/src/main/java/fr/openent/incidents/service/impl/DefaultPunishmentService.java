@@ -72,6 +72,10 @@ public class DefaultPunishmentService implements PunishmentService {
                     handler.handle(Future.failedFuture(message));
                 })
                 .onSuccess(category -> {
+                    if (!isSuspensionValid(category, body)) {
+                        handler.handle(Future.failedFuture("[Incidents@DefaultPunishmentService::create] Invalid suspension: 'suspended_days' must be >= 1 when 'suspended' is true, and absent otherwise."));
+                        return;
+                    }
                     Promise<JsonObject> punishmentsPromise = Promise.promise();
                     Promise<JsonObject> absencesPromise = Promise.promise();
                     createPunishments(user, body, category, punishmentsPromise);
@@ -109,6 +113,18 @@ public class DefaultPunishmentService implements PunishmentService {
                     StatisticsPresences.getInstance().postStatisticsUsers(body.getString(Field.STRUCTURE_ID), statisticsUserList);
                     handler.handle(Future.succeededFuture(new JsonObject().put(Field.ALL, results)));
                 });
+    }
+
+    /**
+     * Contrôle le sursis d'une exclusion (les autres catégories ne sont pas concernées).
+     * Exemple : fields {suspended: true, suspended_days: 0} sur une exclusion -> refusé.
+     */
+    private boolean isSuspensionValid(PunishmentCategory category, JsonObject body) {
+        if (!PunishmentCategory.EXCLUDE.equals(category.getLabel())) return true;
+        JsonObject fields = body.getValue(Field.FIELDS) instanceof JsonObject ? body.getJsonObject(Field.FIELDS) : new JsonObject();
+        ExcludeCategory exclude = new ExcludeCategory();
+        exclude.setFromJson(fields);
+        return exclude.isSuspensionValid();
     }
 
     @SuppressWarnings("unchecked")
@@ -221,6 +237,10 @@ public class DefaultPunishmentService implements PunishmentService {
                     handler.handle(Future.failedFuture(message));
                 })
                 .onSuccess(category -> {
+                    if (!isSuspensionValid(category, body)) {
+                        handler.handle(Future.failedFuture("[Incidents@DefaultPunishmentService::update] Invalid suspension: 'suspended_days' must be >= 1 when 'suspended' is true, and absent otherwise."));
+                        return;
+                    }
                     Future<JsonObject> punishmentsFuture = updatePunishments(user, body, category);
                     Future<JsonObject> absencesFuture = updateRelatedAbsence(structureId, user, body, category.getLabel());
 

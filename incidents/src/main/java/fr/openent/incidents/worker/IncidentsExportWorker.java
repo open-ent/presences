@@ -120,6 +120,7 @@ public class IncidentsExportWorker extends ExportWorker {
                             "incidents.punishments.csv.header.start.date",
                             "incidents.punishments.csv.header.end.date",
                             "incidents.punishments.csv.header.slots",
+                            "incidents.punishments.csv.header.suspended",
                             "incidents.punishments.csv.header.description",
                             "incidents.punishments.csv.header.owner",
                             "incidents.punishments.csv.header.processed"));

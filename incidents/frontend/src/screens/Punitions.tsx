@@ -21,6 +21,7 @@ const FORM_ERRORS: Record<string, string> = {
   'slot-order': "L'heure de fin doit suivre l'heure de début.",
   period: "Indiquez les dates de début et de fin de l'exclusion.",
   'period-order': 'La fin ne peut pas précéder le début.',
+  suspension: "Indiquez une durée de sursis d'au moins 1 jour.",
 };
 
 /**
@@ -320,6 +321,16 @@ export function Punitions() {
               <label>
                 <input type="checkbox" checked={form.mandatoryPresence} onChange={(e) => set({ mandatoryPresence: e.target.checked })} /> {t('incidents.exclusion.presence', { defaultValue: "Présence obligatoire dans l'établissement" })}
               </label>
+              <label>
+                <input type="checkbox" data-suspended checked={form.suspended} onChange={(e) => set({ suspended: e.target.checked, suspendedDays: e.target.checked ? form.suspendedDays : '' })} /> {t('incidents.exclusion.suspended', { defaultValue: 'Exclusion avec sursis' })}
+              </label>
+              {form.suspended && (
+                <div>
+                  <label htmlFor="pun-suspended-days" className="form-label">{t('incidents.exclusion.suspended.days', { defaultValue: 'Durée du sursis (en jours)' })}</label>
+                  <input id="pun-suspended-days" data-suspended-days type="number" min={1} step={1} className="form-control" value={form.suspendedDays} onChange={(e) => set({ suspendedDays: e.target.value })} />
+                </div>
+              )}
+              <p className="text-muted w-100 m-0" data-suspended-help>{t('incidents.exclusion.suspended.help', { defaultValue: "Le sursis est la partie de l'exclusion dont l'exécution est suspendue. Exemple : une exclusion de 5 jours dont 3 jours avec sursis." })}</p>
             </div>
           )}
           {isExclusion && (
