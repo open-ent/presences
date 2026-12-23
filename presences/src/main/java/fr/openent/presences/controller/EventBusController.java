@@ -88,7 +88,14 @@ public class EventBusController extends ControllerHelper {
                 noReasons = body.getBoolean("noReasons");
                 recoveryMethod = body.getString("recoveryMethod");
                 regularized = body.getBoolean("regularized");
-                this.eventService.getEventsByStudent(eventType, students, structure, reasonsId, massmailed, compliance, startDate, endDate, noReasons, recoveryMethod, regularized, BusResponseHandler.busArrayHandler(message));
+                // Absences à motif confidentiel : écartées sauf demande explicite du personnel (statistiques)
+                if (body.getBoolean("includeConfidential", false)) {
+                    this.eventService.getEventsByStudent(null, eventType, students, structure, reasonsId, massmailed, compliance,
+                            startDate, endDate, noReasons, null, recoveryMethod, null, null, regularized, null, true,
+                            BusResponseHandler.busArrayHandler(message));
+                } else {
+                    this.eventService.getEventsByStudent(eventType, students, structure, reasonsId, massmailed, compliance, startDate, endDate, noReasons, recoveryMethod, regularized, BusResponseHandler.busArrayHandler(message));
+                }
                 break;
             case "get-absences":
                 students = body.getJsonArray("studentIds", new JsonArray()).getList();

@@ -126,7 +126,7 @@ public class IndicatorGenericTest {
         PowerMockito.when(Presences.getInstance()).thenReturn(presences);
 
         PowerMockito.doNothing().when(presences).getEventsByStudent(Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any(),
-                Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any());
+                Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any());
 
         List<Integer> reasonsId = Arrays.asList(8, 9);
         IndicatorGeneric.fetchEventsFromPresences("structureId1", "studentId", reasonsId, false, false);
@@ -134,11 +134,11 @@ public class IndicatorGenericTest {
         IndicatorGeneric.fetchEventsFromPresences("structureId3", "studentId", reasonsId, false, false, null, null);
 
         Mockito.verify(presences, Mockito.times(1)).getEventsByStudent(Mockito.any(), Mockito.any(), Mockito.eq("structureId1"), Mockito.any(),
-                Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any());
+                Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any());
         Mockito.verify(presences, Mockito.times(1)).getEventsByStudent(Mockito.any(), Mockito.any(), Mockito.eq("structureId2"), Mockito.any(),
-                Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any());
+                Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any());
         Mockito.verify(presences, Mockito.times(1)).getEventsByStudent(Mockito.any(), Mockito.any(), Mockito.eq("structureId3"), Mockito.any(),
-                Mockito.any(), Mockito.any(), Mockito.eq("1969-01-01"), Mockito.eq("2099-12-31"), Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any());
+                Mockito.any(), Mockito.any(), Mockito.eq("1969-01-01"), Mockito.eq("2099-12-31"), Mockito.any(), Mockito.any(), Mockito.any(), Mockito.eq(true), Mockito.any());
     }
 
     @Test

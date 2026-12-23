@@ -213,7 +213,7 @@ public class IndicatorGeneric {
         String startTime = startDate == null ? START_DATE : DateHelper.getDateString(startDate, DateHelper.YEAR_MONTH_DAY);
         String endTime = endDate == null ? END_DATE : DateHelper.getDateString(endDate, DateHelper.YEAR_MONTH_DAY);
         Presences.getInstance().getEventsByStudent(1, Collections.singletonList(studentId), structureId, null,
-                reasonIds, null, startTime, endTime, noReasons, "HOUR", regularized,
+                reasonIds, null, startTime, endTime, noReasons, "HOUR", regularized, true, // statistiques du personnel : motifs confidentiels inclus
                 FutureHelper.handlerJsonArray(promise));
         return promise.future();
     }

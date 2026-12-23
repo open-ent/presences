@@ -57,6 +57,17 @@ public class Presences {
 
     public void getEventsByStudent(Integer eventType, List<String> students, String structure, Boolean justified, List<Integer> reasonsId, Boolean massmailed,
                                    String startDate, String endDate, Boolean noReasons, String recoveryMethod, Boolean regularized, Handler<Either<String, JsonArray>> handler) {
+        getEventsByStudent(eventType, students, structure, justified, reasonsId, massmailed, startDate, endDate, noReasons, recoveryMethod,
+                regularized, false, handler);
+    }
+
+    /**
+     * @param includeConfidential vrai : garde les absences à motif confidentiel (usage du personnel, ex. statistiques) ;
+     *                            faux ou nul : elles sont écartées (bulletin, publipostage, famille).
+     */
+    public void getEventsByStudent(Integer eventType, List<String> students, String structure, Boolean justified, List<Integer> reasonsId, Boolean massmailed,
+                                   String startDate, String endDate, Boolean noReasons, String recoveryMethod, Boolean regularized,
+                                   Boolean includeConfidential, Handler<Either<String, JsonArray>> handler) {
         JsonObject action = new JsonObject()
                 .put("eventType", eventType)
                 .put("justified", justified)
@@ -69,6 +80,7 @@ public class Presences {
                 .put("noReasons", noReasons)
                 .put("recoveryMethod", recoveryMethod)
                 .put("regularized", regularized)
+                .put("includeConfidential", Boolean.TRUE.equals(includeConfidential))
                 .put("action", "get-events-by-student");
         eb.request(address, action, MessageResponseHandler.messageJsonArrayHandler(handler));
     }
