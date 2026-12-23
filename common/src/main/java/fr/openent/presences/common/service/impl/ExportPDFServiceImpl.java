@@ -2,6 +2,7 @@ package fr.openent.presences.common.service.impl;
 
 import fr.openent.presences.common.service.ExportPDFService;
 import fr.wseduc.webutils.Either;
+import fr.wseduc.webutils.template.FileTemplateProcessor;
 import fr.wseduc.webutils.template.TemplateProcessor;
 import fr.wseduc.webutils.template.lambdas.I18nLambda;
 import fr.wseduc.webutils.template.lambdas.LocaleDateLambda;
@@ -214,7 +215,10 @@ public class ExportPDFServiceImpl implements ExportPDFService {
 
 
     private TemplateProcessor initTemplateProcessor() {
-        TemplateProcessor templateProcessor = new TemplateProcessor().escapeHTML(false);
+        // Le premier argument de processTemplate() est un NOM de gabarit (« pdf/register-sheet.xhtml ») : il doit être lu dans
+        // template/ par un FileTemplateProcessor. Avec un TemplateProcessor simple, ce nom était pris pour le texte du gabarit
+        // et le PDF ne contenait que ce nom (constaté à l'essai local de la feuille d'appel).
+        TemplateProcessor templateProcessor = new FileTemplateProcessor(vertx, "template").escapeHTML(false);
         templateProcessor.setLambda("i18n", new I18nLambda("fr"));
         templateProcessor.setLambda("datetime", new LocaleDateLambda("fr"));
         return templateProcessor;
