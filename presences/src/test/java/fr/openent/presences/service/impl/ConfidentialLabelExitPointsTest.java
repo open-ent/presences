@@ -67,11 +67,20 @@ public class ConfidentialLabelExitPointsTest {
     }
 
     @Test
-    public void motifsAbsence_exportsEtArchivesMasquesParDefaut() throws Exception {
+    public void motifsAbsence_exportsMasquesParDefaut() throws Exception {
         sql = new SqlCapture(this::deuxMotifs);
         JsonArray res = new DefaultReasonService().fetchAbsenceReason("s1")
                 .toCompletionStage().toCompletableFuture().get(5, TimeUnit.SECONDS);
         Assert.assertEquals(MASQUE, res.getJsonObject(0).getString("label"));
+    }
+
+    // Archivage d'administration (sans utilisateur) : libellé réel conservé, appel explicite avec la politique « visible »
+    @Test
+    public void motifsAbsence_archiveGardeLeVraiLibelle() throws Exception {
+        sql = new SqlCapture(this::deuxMotifs);
+        JsonArray res = new DefaultReasonService().fetchAbsenceReason("s1", ConfidentialLabelPolicy.visible())
+                .toCompletionStage().toCompletableFuture().get(5, TimeUnit.SECONDS);
+        Assert.assertEquals(REEL, res.getJsonObject(0).getString("label"));
     }
 
     // Point de sortie : motif joint aux événements (liste des événements, exports CSV/PDF)

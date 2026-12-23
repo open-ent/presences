@@ -217,7 +217,7 @@
   "presences.lateness.reason.placeholder": "Alarm clock ...",
   "presences.reason.confidential": "Confidential",
   "presences.reason.confidential.masked": "Confidential reason",
-  "presences.reason.confidential.help": "An absence entered with a confidential reason stays visible to staff (attendance register, absence list) but is neither shown to students and parents nor counted in the report card and summaries. Example: \"Appointment with the school nurse\". The reason label is only shown to people with the right to manage reasons (school life, management); a teacher without that right sees \"Confidential reason\" instead. A teacher who also has that right sees the label.",
+  "presences.reason.confidential.help": "An absence entered with a confidential reason stays visible and counted for staff (attendance register, absence list, exports, statistics); it is neither shown nor counted for students and parents (follow-up, report card, letters). The reason label is only shown to people with the right to manage reasons (school life, management); a teacher without that right sees \"Confidential reason\" instead, a teacher who also has that right sees the label. Example: \"Appointment with the school nurse\".",
   "presences.reason.cancel": "Cancel",
   "presences.reason.confidential.warning": "Warning: making a reason that is already in use confidential immediately hides all earlier absences entered with it from families.",
   "presences.reason.edit": "Edit",

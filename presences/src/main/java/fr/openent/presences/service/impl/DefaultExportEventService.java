@@ -125,10 +125,18 @@ public class DefaultExportEventService extends DBService implements ExportEventS
     public Future<List<Event>> getCsvData(String structureId, String startDate, String endDate, List<String> eventType,
                                           List<String> listReasonIds, Boolean noReason, Boolean noReasonLateness, List<String> userId, JsonArray userIdFromClasses,
                                           List<String> classes, Boolean regularized, Boolean followed) {
+        return getCsvData(structureId, startDate, endDate, eventType, listReasonIds, noReason, noReasonLateness, userId, userIdFromClasses,
+                classes, regularized, followed, ConfidentialLabelPolicy.hidden());
+    }
+
+    @Override
+    public Future<List<Event>> getCsvData(String structureId, String startDate, String endDate, List<String> eventType,
+                                          List<String> listReasonIds, Boolean noReason, Boolean noReasonLateness, List<String> userId, JsonArray userIdFromClasses,
+                                          List<String> classes, Boolean regularized, Boolean followed, ConfidentialLabelPolicy labelPolicy) {
         Promise<List<Event>> promise = Promise.promise();
 
         getCsvData(structureId, startDate, endDate, eventType, listReasonIds, noReason, noReasonLateness, userId, userIdFromClasses,
-                classes, null, regularized, followed, ConfidentialLabelPolicy.hidden(), event -> {
+                classes, null, regularized, followed, labelPolicy, event -> {
                     if (event.failed()) {
                         promise.fail(event.cause().getMessage());
                     } else {

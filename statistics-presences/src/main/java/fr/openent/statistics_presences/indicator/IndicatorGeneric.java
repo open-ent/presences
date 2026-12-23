@@ -102,7 +102,7 @@ public class IndicatorGeneric {
 
     public static Future<JsonArray> retrieveReasons(String structureId) {
         Promise<JsonArray> promise = Promise.promise();
-        Presences.getInstance().getReasons(structureId, ReasonType.ALL, FutureHelper.handlerJsonArray(promise));
+        Presences.getInstance().getReasons(structureId, ReasonType.ALL, true, FutureHelper.handlerJsonArray(promise)); // statistiques du personnel : libellé réel
         return promise.future();
     }
 

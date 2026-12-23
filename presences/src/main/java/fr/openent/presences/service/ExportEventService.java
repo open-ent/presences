@@ -65,6 +65,11 @@ public interface ExportEventService {
                                    Boolean noReason, Boolean noReasonLateness, List<String> userId, JsonArray userIdFromClasses, List<String> classes,
                                    Boolean regularized, Boolean followed);
 
+    /** Variante avec politique d'affichage du libellé des motifs confidentiels (ex. : archivage d'administration → libellé réel). */
+    Future<List<Event>> getCsvData(String structureId, String startDate, String endDate, List<String> eventType, List<String> listReasonIds,
+                                   Boolean noReason, Boolean noReasonLateness, List<String> userId, JsonArray userIdFromClasses, List<String> classes,
+                                   Boolean regularized, Boolean followed, ConfidentialLabelPolicy labelPolicy);
+
     Future<Void> processCsvEvent(HttpServerRequest request, AsyncResult<List<Event>> event);
     Future<ExportFile> processCsvEvent(String domain, String local, AsyncResult<List<Event>> event);
 
