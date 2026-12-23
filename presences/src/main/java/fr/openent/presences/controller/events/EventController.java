@@ -532,7 +532,7 @@ public class EventController extends ControllerHelper {
                             renderError(request, new JsonObject().put(Field.MESSAGE, err.getMessage()));
                         })
                         .onSuccess(update ->
-                            UserUtils.getUserInfos(eb, request, user -> eventService.sendEventNotification(event, user, request)
+                            UserUtils.getUserInfos(eb, request, user -> eventService.sendEventNotification(event.copy().put(Field.ID, eventId), user, request)
                                 .onSuccess(suc -> renderJson(request, update, 204))
                                 .onFailure(err -> renderError(request)))
                         );

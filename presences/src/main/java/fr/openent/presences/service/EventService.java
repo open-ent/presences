@@ -206,6 +206,22 @@ public interface EventService {
                             boolean noReasons, Boolean noReasonsLateness, String recoveryMethodUsed, String limit, String offset,
                             Boolean regularized, Boolean followed, Handler<Either<String, JsonArray>> handler);
 
+    /**
+     * Variante du personnel : {@code includeConfidential = true} conserve les absences à motif confidentiel, qui sont
+     * sinon toujours écartées (famille, bulletin, publipostage). Ex. : l'export du personnel les garde.
+     */
+    void getEventsByStudent(Boolean canSeeAllStudent, Integer eventType, List<String> students, String structure,
+                            List<Integer> reasonsId, Boolean massmailed, Boolean compliance, String startDate, String endDate,
+                            boolean noReasons, Boolean noReasonsLateness, String recoveryMethodUsed, String limit, String offset,
+                            Boolean regularized, Boolean followed, boolean includeConfidential,
+                            Handler<Either<String, JsonArray>> handler);
+
+    /** Variante du personnel sous forme de Future, voir la variante avec gestionnaire. */
+    Future<JsonArray> getEventsByStudent(Boolean canSeeAllStudent, Integer eventType, List<String> students, String structure,
+                                         List<Integer> reasonsId, Boolean massmailed, Boolean compliance, String startDate, String endDate,
+                                         boolean noReasons, boolean noReasonsLateness, String recoveryMethodUsed, String limit, String offset,
+                                         Boolean regularized, Boolean followed, boolean includeConfidential);
+
     void getEventsByStudent(Integer eventType, List<String> students, String structure, List<Integer> reasonsId,
                             Boolean massmailed, String startDate, String endDate, boolean noReasons, String recoveryMethodUsed,
                             Boolean regularized, Handler<Either<String, JsonArray>> handler);

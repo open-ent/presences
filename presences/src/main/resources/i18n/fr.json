@@ -483,6 +483,8 @@
   "presences.punishments.type.setting.method.update.confirm": "Modification du type de punition ou sanction effectuée avec succès",
   "presences.punishments.type.setting.method.update.error": "Une erreur est survenue lors de la modification du type de punition ou sanction",
   "presences.punishments.type.title": "Type de punitions et sanctions",
+  "presences.reason.confidential": "Confidentiel",
+  "presences.reason.confidential.help": "Une absence saisie avec un motif confidentiel reste visible du personnel (registre d'appel, liste des absences) mais n'est ni affichée aux élèves et aux parents, ni comptée dans le bulletin et les récapitulatifs. Exemple : « Rendez-vous chez l'infirmière scolaire ».",
   "presences.reason.error": "Une erreur est survenue lors de la modification d'un motif.",
   "presences.reasons.init.1d.0": "Maladie de l'enfant",
   "presences.reasons.init.1d.1": "Réunion solennelle de famille",

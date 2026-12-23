@@ -21,6 +21,8 @@ public class ReasonModel implements IModel<ReasonModel>{
     private boolean latenessAlertExclude = true;
     /** Proposé aux familles quand elles déclarent une absence (faux pour « Motif non autorisé »). */
     private boolean familySelectable = true;
+    /** Absence non publiée aux familles ni comptée dans le bulletin (ex. « Rendez-vous infirmière »). */
+    private boolean confidential = false;
 
     public ReasonModel(JsonObject reason) {
         this.id = reason.getInteger(Field.ID, null);
@@ -33,6 +35,7 @@ public class ReasonModel implements IModel<ReasonModel>{
         this.isHidden = reason.getBoolean(Field.HIDDEN, null);
         this.isAbsenceCompliance = reason.getBoolean(Field.ABSENCE_COMPILANCE, null);
         this.reasonType = ReasonType.getReasonTypeFromValue(reason.getInteger(Field.REASON_TYPE_ID, 1));
+        this.confidential = reason.getBoolean(Field.CONFIDENTIAL, false);
     }
 
     public ReasonModel() {
@@ -71,6 +74,15 @@ public class ReasonModel implements IModel<ReasonModel>{
 
     public ReasonModel setFamilySelectable(boolean familySelectable) {
         this.familySelectable = familySelectable;
+        return this;
+    }
+
+    public boolean isConfidential() {
+        return confidential;
+    }
+
+    public ReasonModel setConfidential(boolean confidential) {
+        this.confidential = confidential;
         return this;
     }
 
@@ -175,7 +187,8 @@ public class ReasonModel implements IModel<ReasonModel>{
                 .put(Field.GROUP, this.isGroup)
                 .put(Field.HIDDEN, this.isHidden)
                 .put(Field.ABSENCE_COMPILANCE, this.isAbsenceCompliance)
-                .put(Field.REASON_TYPE_ID, this.reasonType.getValue());
+                .put(Field.REASON_TYPE_ID, this.reasonType.getValue())
+                .put(Field.CONFIDENTIAL, this.confidential);
     }
 
     @Override

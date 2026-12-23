@@ -215,6 +215,8 @@
   "presences.lateness.reason.form.input": "Enter an individual late reason here that you can use in the Presences app",
   "presences.lateness.reason.compliance.form.input": "Should this reason be taken into account in the accounting of lateness for the student report card?",
   "presences.lateness.reason.placeholder": "Alarm clock ...",
+  "presences.reason.confidential": "Confidential",
+  "presences.reason.confidential.help": "An absence entered with a confidential reason stays visible to staff (attendance register, absence list) but is neither shown to students and parents nor counted in the report card and summaries. Example: \"Appointment with the school nurse\".",
   "presences.reason.error": "An error occurred while editing a motif.",
   "presences.monday": "Monday",
   "presences.months": "Month",

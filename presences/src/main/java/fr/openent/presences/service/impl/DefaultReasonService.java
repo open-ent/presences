@@ -215,33 +215,50 @@ public class DefaultReasonService implements ReasonService {
         return promiseResult.future();
     }
 
+    /**
+     * Seul un motif d'absence peut être confidentiel : un retard n'est ni masqué aux familles ni retiré du bulletin.
+     * Ex. : {@code confidential = true} sur un motif de retard est ignoré (enregistré faux).
+     */
+    static boolean isConfidentialAllowed(JsonObject reasonBody, ReasonType reasonType) {
+        return ReasonType.ABSENCE.equals(reasonType) && reasonBody.getBoolean(Field.CONFIDENTIAL, false);
+    }
+
     private Future<JsonObject> createReason(JsonObject reasonBody) {
         Promise<JsonObject> promise = Promise.promise();
+        ReasonType reasonType = ReasonType.getReasonTypeFromValue(reasonBody.getInteger(Field.REASONTYPEID, ReasonType.ABSENCE.getValue()));
         String query = "INSERT INTO " + Presences.dbSchema + ".reason " +
-                "(structure_id, label, proving, comment, hidden, absence_compliance, reason_type_id) " +
-                "VALUES (?, ?, ?, '', false, ?, ?) RETURNING id";
+                "(structure_id, label, proving, comment, hidden, absence_compliance, reason_type_id, confidential) " +
+                "VALUES (?, ?, ?, '', false, ?, ?, ?) RETURNING id";
         JsonArray params = new JsonArray()
                 .add(reasonBody.getString("structureId"))
                 .add(reasonBody.getString("label"))
                 .add(reasonBody.getBoolean("proving"))
                 .add(reasonBody.getBoolean("absenceCompliance"))
-                .add(ReasonType.getReasonTypeFromValue(reasonBody.getInteger(Field.REASONTYPEID, ReasonType.ABSENCE.getValue())).getValue());
+                .add(reasonType.getValue())
+                .add(isConfidentialAllowed(reasonBody, reasonType));
         Sql.getInstance().prepared(query, params, SqlResult.validUniqueResultHandler(FutureHelper.handlerJsonObject(promise)));
 
         return promise.future();
     }
 
+    /** Sans champ « confidential » dans le corps, la valeur enregistrée est conservée ; jamais vrai pour un retard. */
+    static String updateReasonQuery() {
+        return "UPDATE " + Presences.dbSchema + ".reason " +
+                "SET label = ?, absence_compliance = ?, hidden = ?, proving = ?, " +
+                "confidential = CASE WHEN reason_type_id = " + ReasonType.ABSENCE.getValue() +
+                " THEN COALESCE(?, confidential) ELSE false END WHERE id = ? RETURNING id";
+    }
+
     private Future<JsonObject> updateReason(JsonObject reasonBody) {
         Promise<JsonObject> promise = Promise.promise();
-        String query = "UPDATE "+ Presences.dbSchema +".reason " +
-                "SET label = ?, absence_compliance = ?, hidden = ?, proving = ? WHERE id = ? RETURNING id";
         JsonArray params = new JsonArray()
                 .add(reasonBody.getString("label"))
                 .add(reasonBody.getBoolean("absenceCompliance"))
                 .add(reasonBody.getBoolean("hidden"))
                 .add(reasonBody.getBoolean("proving"))
+                .add(reasonBody.getBoolean(Field.CONFIDENTIAL))
                 .add(reasonBody.getInteger("id"));
-        Sql.getInstance().prepared(query, params, SqlResult.validUniqueResultHandler(FutureHelper.handlerJsonObject(promise)));
+        Sql.getInstance().prepared(updateReasonQuery(), params, SqlResult.validUniqueResultHandler(FutureHelper.handlerJsonObject(promise)));
         return promise.future();
     }
 

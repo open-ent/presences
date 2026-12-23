@@ -297,7 +297,7 @@ public class DefaultExportEventService extends DBService implements ExportEventS
             current = current.compose(v -> {
                 Future<JsonArray> next = this.eventService.getEventsByStudent(canSeeAllStudent, type, userIdFromClasses.getList(), structureId,
                         reasonIds, null, null, startDate, endDate, noReason, noReasonLateness,
-                        setting.recoveryMethod(), null, null, regularized, followed);
+                        setting.recoveryMethod(), null, null, regularized, followed, true); // export du personnel : motifs confidentiels inclus
                 eventsTypeResult.add(next);
                 return next;
             });

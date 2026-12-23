@@ -15,6 +15,8 @@ export interface Reason {
   proving?: boolean;
   default?: boolean;
   hidden?: boolean;
+  /** Absence non publiée aux élèves et aux parents, ni comptée dans le bulletin (ex. « Rendez-vous infirmière »). */
+  confidential?: boolean;
   /** 1 absence, 2 retard. */
   reason_type_id?: number;
 }
@@ -68,6 +70,8 @@ export interface ReasonInput {
   proving: boolean;
   excludeAlertRegularised: boolean;
   excludeAlertNoRegularised: boolean;
+  /** Absence confidentielle ; facultatif côté serveur (faux par défaut). */
+  confidential?: boolean;
 }
 
 function xsrfHeader(): Record<string, string> {

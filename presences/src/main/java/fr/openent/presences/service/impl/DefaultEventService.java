@@ -1326,14 +1326,16 @@ public class DefaultEventService extends DBService implements EventService {
                                      List<Integer> reasonsId, Boolean massmailed, Boolean compliance, String startDate, String endDate,
                                      boolean noReasons, String recoveryMethod, String startTime, String endTime,
                                      String limit, String offset, boolean isCount, Boolean regularized) {
+        // Décomptes : toujours sans les absences à motif confidentiel (bulletin, publipostage, suivi famille).
         return getEventQuery(eventTypes, students, structure, reasonsId, massmailed, compliance, startDate, endDate,
-                noReasons, null, recoveryMethod, startTime, endTime, limit, offset, isCount, regularized, null);
+                noReasons, null, recoveryMethod, startTime, endTime, limit, offset, isCount, regularized, null, false);
     }
 
     private JsonObject getEventQuery(Integer eventTypes, List<String> students, String structure,
                                      List<Integer> reasonsId, Boolean massmailed, Boolean compliance, String startDate, String endDate,
                                      boolean noReasons, Boolean noReasonLateness, String recoveryMethod, String startTime, String endTime,
-                                     String limit, String offset, boolean isCount, Boolean regularized, Boolean followed) {
+                                     String limit, String offset, boolean isCount, Boolean regularized, Boolean followed,
+                                     boolean includeConfidential) {
         recoveryMethod = EventRecoveryMethodEnum.getInstanceFromString(recoveryMethod) == null ? EventRecoveryMethodEnum.HOUR.getValue() : recoveryMethod;
         String dateCast = !EventRecoveryMethodEnum.HOUR.getValue().equals(recoveryMethod) ? "::date" : "";
         String periodRangeName = EventRecoveryMethodEnum.HALF_DAY.getValue().equals(recoveryMethod) && endTime.equals(defaultEndTime) ? "AFTERNOON" : "";
@@ -1392,6 +1394,11 @@ public class DefaultEventService extends DBService implements EventService {
 
         query += EventQueryHelper.filterFollowed(followed, params);
 
+        // Absence à motif confidentiel : écartée sauf demande explicite du personnel (export du personnel).
+        if (!includeConfidential) {
+            query += ConfidentialReasonHelper.EXCLUDE_CONFIDENTIAL_SQL;
+        }
+
         if (massmailed != null) {
             query += " AND massmailed = ? ";
             params.add(massmailed);
@@ -1423,9 +1430,18 @@ public class DefaultEventService extends DBService implements EventService {
                                                 List<Integer> reasonsId, Boolean massmailed, Boolean compliance, String startDate, String endDate,
                                                 boolean noReasons, boolean noReasonsLateness, String recoveryMethodUsed, String limit, String offset,
                                                 Boolean regularized, Boolean followed) {
+        return getEventsByStudent(canSeeAllStudent, eventType, students, structure, reasonsId, massmailed, compliance, startDate, endDate,
+                noReasons, noReasonsLateness, recoveryMethodUsed, limit, offset, regularized, followed, false);
+    }
+
+    @Override
+    public Future<JsonArray> getEventsByStudent(Boolean canSeeAllStudent, Integer eventType, List<String> students, String structure,
+                                                List<Integer> reasonsId, Boolean massmailed, Boolean compliance, String startDate, String endDate,
+                                                boolean noReasons, boolean noReasonsLateness, String recoveryMethodUsed, String limit, String offset,
+                                                Boolean regularized, Boolean followed, boolean includeConfidential) {
         Promise<JsonArray> promise = Promise.promise();
         this.getEventsByStudent(canSeeAllStudent, eventType, students, structure, reasonsId, massmailed, compliance, startDate, endDate, noReasons,
-                noReasonsLateness, recoveryMethodUsed, limit, offset, regularized, followed, event -> {
+                noReasonsLateness, recoveryMethodUsed, limit, offset, regularized, followed, includeConfidential, event -> {
                     if (event.isLeft()) {
                         String message = String.format("[Presences@%s::getEventsByStudent] an error has occurred while fetching " +
                                 "events by students: %s", this.getClass().getSimpleName(), event.left().getValue());
@@ -1443,6 +1459,16 @@ public class DefaultEventService extends DBService implements EventService {
                                    List<Integer> reasonsId, Boolean massmailed, Boolean compliance, String startDate, String endDate,
                                    boolean noReasons, Boolean noReasonsLateness, String recoveryMethodUsed, String limit, String offset,
                                    Boolean regularized, Boolean followed, Handler<Either<String, JsonArray>> handler) {
+        this.getEventsByStudent(canSeeAllStudent, eventType, students, structure, reasonsId, massmailed, compliance, startDate,
+                endDate, noReasons, noReasonsLateness, recoveryMethodUsed, limit, offset, regularized, followed, false, handler);
+    }
+
+    @Override
+    public void getEventsByStudent(Boolean canSeeAllStudent, Integer eventType, List<String> students, String structure,
+                                   List<Integer> reasonsId, Boolean massmailed, Boolean compliance, String startDate, String endDate,
+                                   boolean noReasons, Boolean noReasonsLateness, String recoveryMethodUsed, String limit, String offset,
+                                   Boolean regularized, Boolean followed, boolean includeConfidential,
+                                   Handler<Either<String, JsonArray>> handler) {
         Handler<Either<String, JsonArray>> queryHandler = eventsEvt -> {
             if (eventsEvt.isLeft()) {
                 handler.handle(eventsEvt);
@@ -1457,7 +1483,7 @@ public class DefaultEventService extends DBService implements EventService {
 
         if (eventType != 1) {
             JsonObject eventsQuery = getEventQuery(eventType, students, structure, reasonsId, massmailed, compliance,
-                    startDate, endDate, noReasons, noReasonsLateness, "HOUR", null, null, limit, offset, false, regularized, followed);
+                    startDate, endDate, noReasons, noReasonsLateness, "HOUR", null, null, limit, offset, false, regularized, followed, includeConfidential);
             Sql.getInstance().prepared(eventsQuery.getString("query"), eventsQuery.getJsonArray("params"), SqlResult.validResultHandler(queryHandler));
             return;
         }
@@ -1475,7 +1501,7 @@ public class DefaultEventService extends DBService implements EventService {
                 case HOUR: {
                     JsonObject eventsQuery = getEventQuery(eventType, students, structure, reasonsId,
                             massmailed, compliance, startDate, endDate, noReasons, noReasonsLateness, recoveryMethod,
-                            null, null, limit, offset, false, regularized, followed);
+                            null, null, limit, offset, false, regularized, followed, includeConfidential);
                     Sql.getInstance().prepared(eventsQuery.getString("query"), eventsQuery.getJsonArray("params"), SqlResult.validResultHandler(queryHandler));
                     break;
                 }
@@ -1492,9 +1518,9 @@ public class DefaultEventService extends DBService implements EventService {
                         if (slotSetting.containsKey("end_of_half_day") && slotSetting.getString("end_of_half_day") != null) {
                             String halfOfDay = slotSetting.getString("end_of_half_day");
                             JsonObject afternoonQuery = getEventQuery(eventType, students, structure, reasonsId,
-                                    massmailed, compliance, startDate, endDate, noReasons, noReasonsLateness, recoveryMethod, halfOfDay, defaultEndTime, null, null, false, regularized, followed);
+                                    massmailed, compliance, startDate, endDate, noReasons, noReasonsLateness, recoveryMethod, halfOfDay, defaultEndTime, null, null, false, regularized, followed, includeConfidential);
                             JsonObject morningQuery = getEventQuery(eventType, students, structure, reasonsId,
-                                    massmailed, compliance, startDate, endDate, noReasons, noReasonsLateness, recoveryMethod, defaultStartTime, halfOfDay, null, null, false, regularized, followed);
+                                    massmailed, compliance, startDate, endDate, noReasons, noReasonsLateness, recoveryMethod, defaultStartTime, halfOfDay, null, null, false, regularized, followed, includeConfidential);
                             String query = "WITH events as ((" + afternoonQuery.getString("query") + ") UNION ALL (" + morningQuery.getString("query") + ")" +
                                     ") SELECT * FROM events ORDER BY end_date DESC, start_date DESC, period";
 
@@ -1704,7 +1730,41 @@ public class DefaultEventService extends DBService implements EventService {
     }
 
 
+    /**
+     * Le motif de l'absence est-il confidentiel ? Le motif du corps prime ; sans lui, c'est celui déjà enregistré pour
+     * l'événement (clé « id »). Ex. : absence créée avec le motif « Rendez-vous infirmière » (confidentiel) : vrai.
+     */
+    Future<Boolean> isEventReasonConfidential(JsonObject event) {
+        Promise<Boolean> promise = Promise.promise();
+        String query;
+        JsonArray params;
+        if (event.getInteger(Field.REASON_ID) != null) {
+            query = "SELECT confidential FROM " + Presences.dbSchema + ".reason WHERE id = ?";
+            params = new JsonArray().add(event.getInteger(Field.REASON_ID));
+        } else if (event.getInteger(Field.ID) != null) {
+            query = "SELECT r.confidential FROM " + Presences.dbSchema + ".event e" +
+                    " INNER JOIN " + Presences.dbSchema + ".reason r ON r.id = e.reason_id WHERE e.id = ?";
+            params = new JsonArray().add(event.getInteger(Field.ID));
+        } else {
+            return Future.succeededFuture(false);
+        }
+        Sql.getInstance().prepared(query, params, SqlResult.validUniqueResultHandler(res -> {
+            if (res.isLeft()) {
+                promise.fail(res.left().getValue());
+            } else {
+                promise.complete(ConfidentialReasonHelper.isConfidential(res.right().getValue()));
+            }
+        }));
+        return promise.future();
+    }
+
     public Future<Void> sendEventNotification(JsonObject event, UserInfos user, HttpServerRequest request) {
+        // Absence à motif confidentiel : la famille n'en est pas avertie (elle ne la verrait pas dans le suivi).
+        return isEventReasonConfidential(event).compose(confidential ->
+                Boolean.TRUE.equals(confidential) ? Future.<Void>succeededFuture() : notifyResponsables(event, user, request));
+    }
+
+    private Future<Void> notifyResponsables(JsonObject event, UserInfos user, HttpServerRequest request) {
         Promise<Void> promise = Promise.promise();
 
         JsonObject params = new JsonObject().put(Field.RESOURCEURI, "/presences#/dashboard");

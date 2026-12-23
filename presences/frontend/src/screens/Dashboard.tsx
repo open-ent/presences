@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 
 import { api } from '../api';
 import { ouiNon, seuil, visibleByLabel } from '../utils';
+import { buildReasonInput } from '../reasons';
 import { Tabs } from '../components/Tabs';
 import { QueryErrors } from '../components/QueryErrors';
 import { useStructure } from '../structure';
@@ -29,19 +30,13 @@ export function Dashboard() {
   // Création / suppression de motifs d'absence
   const [reasonLabel, setReasonLabel] = useState('');
   const [reasonProving, setReasonProving] = useState(true);
+  const [reasonConfidential, setReasonConfidential] = useState(false);
   const [reasonError, setReasonError] = useState('');
   const invalidateReasons = () => qc.invalidateQueries({ queryKey: ['pres', 'reasons', structureId] });
   const createReasonMut = useMutation({
     mutationFn: () =>
-      api.createReason({
-        structureId,
-        label: reasonLabel.trim(),
-        absenceCompliance: false,
-        proving: reasonProving,
-        excludeAlertRegularised: false,
-        excludeAlertNoRegularised: false,
-      }),
-    onSuccess: () => { setReasonLabel(''); setReasonError(''); invalidateReasons(); },
+      api.createReason(buildReasonInput(structureId, reasonLabel, reasonProving, reasonConfidential)),
+    onSuccess: () => { setReasonLabel(''); setReasonConfidential(false); setReasonError(''); invalidateReasons(); },
     onError: () => setReasonError(t('presences.reason.error', { defaultValue: "La création du motif a échoué." })),
   });
   const deleteReasonMut = useMutation({ mutationFn: (id: number) => api.deleteReason(id), onSuccess: invalidateReasons });
@@ -135,8 +130,15 @@ export function Dashboard() {
               <input id="reason-proving" type="checkbox" className="form-check-input" checked={reasonProving} onChange={(e) => setReasonProving(e.target.checked)} />
               <label htmlFor="reason-proving" className="form-check-label">{t('presences.reason.proving', { defaultValue: 'Justificatif requis' })}</label>
             </div>
+            <div className="form-check d-flex align-items-center gap-4" style={{ paddingBottom: 8 }}>
+              <input id="reason-confidential" type="checkbox" className="form-check-input" aria-describedby="reason-confidential-help" checked={reasonConfidential} onChange={(e) => setReasonConfidential(e.target.checked)} />
+              <label htmlFor="reason-confidential" className="form-check-label">{t('presences.reason.confidential', { defaultValue: 'Confidentiel' })}</label>
+            </div>
             <button type="submit" className="btn btn-primary" disabled={createReasonMut.isPending}>{t('presences.reason.add', { defaultValue: 'Ajouter' })}</button>
           </form>
+          <p id="reason-confidential-help" className="text-muted mb-8" style={{ fontSize: 13 }}>
+            {t('presences.reason.confidential.help', { defaultValue: "Une absence saisie avec un motif confidentiel reste visible du personnel (registre d'appel, liste des absences) mais n'est ni affichée aux élèves et aux parents, ni comptée dans le bulletin et les récapitulatifs. Exemple : « Rendez-vous chez l'infirmière scolaire »." })}
+          </p>
           {reasonError && <div className="alert alert-warning" role="alert">{reasonError}</div>}
           {reasonsQuery.isLoading && <p>{t('presences.loading', { defaultValue: 'Chargement…' })}</p>}
           {!reasonsQuery.isLoading && !reasonsQuery.isError && reasons.length === 0 && <p className="text-muted">{t('presences.reasons.empty', { defaultValue: 'Aucun motif.' })}</p>}
@@ -144,7 +146,10 @@ export function Dashboard() {
             <ul className="list-unstyled mb-0">
               {reasons.map((r) => (
                 <li key={r.id} className="d-flex justify-content-between align-items-center py-4 border-bottom">
-                  <span>{r.label}</span>
+                  <span>
+                    {r.label}
+                    {r.confidential && <span className="badge bg-secondary" style={{ marginLeft: 8 }} data-reason-confidential={r.id}>{t('presences.reason.confidential', { defaultValue: 'Confidentiel' })}</span>}
+                  </span>
                   <button
                     type="button"
                     className="btn btn-link p-0 text-danger"

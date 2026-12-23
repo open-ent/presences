@@ -18,6 +18,9 @@
     "proving": {
       "type": "boolean"
     },
+    "confidential": {
+      "type": "boolean"
+    },
     "excludeAlertRegularised": {
       "type": "boolean"
     },
