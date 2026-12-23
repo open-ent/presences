@@ -7,6 +7,7 @@ import fr.openent.presences.core.constants.*;
 import fr.openent.presences.export.RegisterCSVExport;
 import fr.openent.presences.helper.CourseHelper;
 import fr.openent.presences.model.*;
+import fr.openent.presences.security.CourseExportRight;
 import fr.openent.presences.security.RegisterViewRight;
 import fr.openent.presences.service.*;
 import fr.openent.presences.service.impl.*;
@@ -95,6 +96,7 @@ public class CourseController extends ControllerHelper {
 
     @Get("/courses/export")
     @ApiDoc("Export courses")
+    @ResourceFilter(CourseExportRight.class)
     @SecuredAction(Presences.EXPORT)
     public void exportCourses(HttpServerRequest request) {
         MultiMap params = request.params();
@@ -106,7 +108,8 @@ public class CourseController extends ControllerHelper {
         boolean forgottenFilter = params.contains(Field.FORGOTTEN_REGISTERS) &&
                 Boolean.parseBoolean(request.getParam(Field.FORGOTTEN_REGISTERS));
 
-        settingsService.retrieveMultipleSlots(Field.STRUCTURE)
+        // Réglage de l'établissement exporté (ex. structure=abc), comme GET /courses ; la constante « structure » ne désignait aucun établissement.
+        settingsService.retrieveMultipleSlots(params.get(Field.STRUCTURE))
                 .onFailure(fail -> {
                     String message = String.format("[Presences@%s::exportCourses] Failed to get multiple slot setting: " +
                             "%s", this.getClass().getSimpleName(), fail.getMessage());
