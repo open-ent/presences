@@ -246,6 +246,16 @@ public interface EventService {
     void createAction(JsonObject actionBody, Handler<Either<String, JsonObject>> handler);
 
     /**
+     * Vrai si tous les évènements EXISTANTS parmi eventIds sont rattachés (event.register_id → register.structure_id) à l'un
+     * des établissements indiqués ; un identifiant inexistant ne compte pas. structureIds null = aucune limite (super-administrateur).
+     * Exemple : évènement 7 du registre de l'établissement F, structureIds = [A] → faux.
+     *
+     * @param eventIds     identifiants d'évènements visés par une écriture
+     * @param structureIds établissements de l'usager
+     */
+    Future<Boolean> evenementsDansEtablissements(java.util.List<Long> eventIds, java.util.List<String> structureIds);
+
+    /**
      * Retrieve student absence rate for given period
      *
      * @param student   student identifier

@@ -1659,6 +1659,42 @@ public class DefaultEventService extends DBService implements EventService {
         }));
     }
 
+    /**
+     * Requête de périmètre d'écriture : nombre d'évènements existants parmi eventIds (total) et nombre de ceux dont le registre
+     * est d'un des établissements (permis). structureIds vide : permis = 0. Exemple : evenements 7 (registre de F) et 8 (registre
+     * de A), structureIds = [A] → total 2, permis 1.
+     */
+    public static JsonObject perimetreStatement(java.util.List<Long> eventIds, java.util.List<String> structureIds) {
+        JsonArray params = new JsonArray();
+        String filtre = structureIds.isEmpty() ? "FALSE" : "r.structure_id IN " + Sql.listPrepared(structureIds);
+        structureIds.forEach(params::add);
+        String query = "SELECT COUNT(*) AS total, COUNT(*) FILTER (WHERE " + filtre + ") AS permis FROM " + Presences.dbSchema + ".event as e" +
+                " INNER JOIN " + Presences.dbSchema + ".register as r ON (r.id = e.register_id)" +
+                " WHERE e.id IN " + Sql.listPrepared(eventIds);
+        eventIds.forEach(params::add);
+        return new JsonObject().put("statement", query).put("values", params);
+    }
+
+    @Override
+    public Future<Boolean> evenementsDansEtablissements(java.util.List<Long> eventIds, java.util.List<String> structureIds) {
+        if (structureIds == null || eventIds.isEmpty()) {
+            return Future.succeededFuture(true);
+        }
+        Promise<Boolean> promise = Promise.promise();
+        JsonObject statement = perimetreStatement(eventIds, structureIds);
+        Sql.getInstance().prepared(statement.getString("statement"), statement.getJsonArray("values"),
+                SqlResult.validUniqueResultHandler(res -> {
+                    if (res.isLeft()) {
+                        LOGGER.error("[Presences@DefaultEventService] Failed to check events structures");
+                        promise.fail(res.left().getValue());
+                    } else {
+                        JsonObject row = res.right().getValue();
+                        promise.complete(row.getLong("total", 0L).equals(row.getLong("permis", 0L)));
+                    }
+                }));
+        return promise.future();
+    }
+
     @Override
     public void createAction(JsonObject actionBody, Handler<Either<String, JsonObject>> handler) {
         JsonArray statements = new JsonArray();

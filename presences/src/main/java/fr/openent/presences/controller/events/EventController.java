@@ -8,6 +8,7 @@ import fr.openent.presences.constants.Actions;
 import fr.openent.presences.core.constants.*;
 import fr.openent.presences.enums.*;
 import fr.openent.presences.helper.EventTypeHelper;
+import fr.openent.presences.helper.EvenementsEtablissementHelper;
 import fr.openent.presences.security.ActionRight;
 import fr.openent.presences.security.CreateEventRight;
 import fr.openent.presences.security.Event.EventReadRight;
@@ -483,9 +484,13 @@ public class EventController extends ControllerHelper {
     @Trace(Actions.EVENT_SET_REASON)
     public void changeReasonEvents(HttpServerRequest request) {
         RequestUtils.bodyToJson(request, event -> {
-            UserUtils.getUserInfos(eb, request, user -> {
-                eventService.changeReasonEvents(event, user, DefaultResponseHandler.defaultResponseHandler(request));
-            });
+            List<Long> ids = idsDesEvenements(event);
+            if (ids == null) {
+                badRequest(request);
+                return;
+            }
+            EvenementsEtablissementHelper.controler(eb, eventService, request, ids, user ->
+                    eventService.changeReasonEvents(event, user, DefaultResponseHandler.defaultResponseHandler(request)));
         });
     }
 
@@ -496,9 +501,13 @@ public class EventController extends ControllerHelper {
     @Trace(Actions.ABSENCE_REGULARIZATION)
     public void regularizedEvents(HttpServerRequest request) {
         RequestUtils.bodyToJson(request, event -> {
-            UserUtils.getUserInfos(eb, request, user -> {
-                eventService.changeRegularizedEvents(event, user, DefaultResponseHandler.defaultResponseHandler(request));
-            });
+            List<Long> ids = idsDesEvenements(event);
+            if (ids == null) {
+                badRequest(request);
+                return;
+            }
+            EvenementsEtablissementHelper.controler(eb, eventService, request, ids, user ->
+                    eventService.changeRegularizedEvents(event, user, DefaultResponseHandler.defaultResponseHandler(request)));
         });
     }
 
@@ -518,6 +527,7 @@ public class EventController extends ControllerHelper {
 
             try {
                 Integer eventId = Integer.parseInt(request.getParam(Field.ID));
+                EvenementsEtablissementHelper.controler(eb, eventService, request, Collections.singletonList(eventId.longValue()), autorise ->
                 eventService.getEvent(eventId)
                         .compose(studentEvent ->
                             EventTypeHelper.getEventType(studentEvent.getInteger(Field.TYPE_ID)))
@@ -535,8 +545,8 @@ public class EventController extends ControllerHelper {
                             UserUtils.getUserInfos(eb, request, user -> eventService.sendEventNotification(event, user, request)
                                 .onSuccess(suc -> renderJson(request, update, 204))
                                 .onFailure(err -> renderError(request)))
-                        );
-            } catch (ClassCastException e) {
+                        ));
+            } catch (ClassCastException | NumberFormatException e) {
                 log.error("[Presences@EventController] Failed to cast event identifier");
                 badRequest(request);
             }
@@ -560,8 +570,9 @@ public class EventController extends ControllerHelper {
     public void deleteEvent(HttpServerRequest request) {
         try {
             Integer eventId = Integer.parseInt(request.getParam("id"));
-            eventService.delete(eventId, defaultResponseHandler(request));
-        } catch (ClassCastException e) {
+            EvenementsEtablissementHelper.controler(eb, eventService, request, Collections.singletonList(eventId.longValue()), user ->
+                    eventService.delete(eventId, defaultResponseHandler(request)));
+        } catch (ClassCastException | NumberFormatException e) {
             log.error("[Presences@EventController] Failed to cast event identifier");
             badRequest(request);
         }
@@ -610,15 +621,61 @@ public class EventController extends ControllerHelper {
                 badRequest(request);
                 return;
             }
-            eventService.createAction(actionBody, either -> {
-                if (either.isLeft()) {
-                    log.error("[Presences@EventController::postAction] failed to create action", either.left().getValue());
-                    renderError(request);
-                } else {
-                    renderJson(request, either.right().getValue());
-                }
-            });
+            List<Long> ids = idsDesActions(actionBody);
+            if (ids == null) {
+                badRequest(request);
+                return;
+            }
+            // Évènements visés (« eventId ») : seulement ceux des établissements de l'usager.
+            EvenementsEtablissementHelper.controler(eb, eventService, request, ids, user ->
+                    eventService.createAction(actionBody, either -> {
+                        if (either.isLeft()) {
+                            log.error("[Presences@EventController::postAction] failed to create action", either.left().getValue());
+                            renderError(request);
+                        } else {
+                            renderJson(request, either.right().getValue());
+                        }
+                    }));
         });
+    }
+
+    /**
+     * Identifiants du tableau « eventId » d'une création d'action ; null si absent, vide ou non numérique.
+     * Exemple : {"eventId":[7,8]} → [7, 8] ; {"eventId":"7"} → null.
+     */
+    static List<Long> idsDesActions(JsonObject actionBody) {
+        Object brut = actionBody.getValue("eventId");
+        if (!(brut instanceof JsonArray) || ((JsonArray) brut).isEmpty()) {
+            return null;
+        }
+        List<Long> ids = new ArrayList<>();
+        for (Object o : (JsonArray) brut) {
+            if (!(o instanceof Number)) {
+                return null;
+            }
+            ids.add(((Number) o).longValue());
+        }
+        return ids;
+    }
+
+    /**
+     * Identifiants des évènements du corps d'un changement de motif ou de régularisation ; null si « events » est absent, vide
+     * ou si un évènement n'a pas d'identifiant. Exemple : {"events":[{"id":7},{"id":8}]} → [7, 8].
+     */
+    static List<Long> idsDesEvenements(JsonObject corps) {
+        Object brut = corps.getValue("events");
+        if (!(brut instanceof JsonArray) || ((JsonArray) brut).isEmpty()) {
+            return null;
+        }
+        List<Long> ids = new ArrayList<>();
+        for (Object o : (JsonArray) brut) {
+            Object id = o instanceof JsonObject ? ((JsonObject) o).getValue("id") : null;
+            if (!(id instanceof Number)) {
+                return null;
+            }
+            ids.add(((Number) id).longValue());
+        }
+        return ids;
     }
 
     private boolean isActionBodyInvalid(JsonObject actionBody) {

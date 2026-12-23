@@ -5,6 +5,8 @@ import fr.openent.presences.enums.EventTypeEnum;
 import fr.openent.presences.model.Event.EventBody;
 import fr.openent.presences.security.CreateEventRight;
 import fr.openent.presences.service.CommonPresencesServiceFactory;
+import fr.openent.presences.helper.EvenementsEtablissementHelper;
+import fr.openent.presences.service.EventService;
 import fr.openent.presences.service.LatenessEventService;
 import fr.wseduc.rs.ApiDoc;
 import fr.wseduc.rs.Post;
@@ -19,13 +21,17 @@ import org.entcore.common.http.filter.Trace;
 import org.entcore.common.http.response.DefaultResponseHandler;
 import org.entcore.common.user.UserUtils;
 
+import java.util.Collections;
+
 public class LatenessEventController extends ControllerHelper {
 
     private final LatenessEventService latenessService;
+    private final EventService eventService;
 
     public LatenessEventController(CommonPresencesServiceFactory commonPresencesServiceFactory) {
         super();
         this.latenessService = commonPresencesServiceFactory.latenessEventService();
+        this.eventService = commonPresencesServiceFactory.eventService();
     }
 
     @Post("/events/:structureId/lateness")
@@ -57,9 +63,11 @@ public class LatenessEventController extends ControllerHelper {
                     badRequest(request);
                     return;
                 }
-                this.latenessService.update(eventId, eventBody, DefaultResponseHandler.defaultResponseHandler(request));
+                // L'évènement doit être d'un établissement de l'usager (ex. retard 7 du registre de F : refusé à un usager de A).
+                EvenementsEtablissementHelper.controler(eb, eventService, request, Collections.singletonList(eventId.longValue()), user ->
+                        this.latenessService.update(eventId, eventBody, DefaultResponseHandler.defaultResponseHandler(request)));
             });
-        } catch (ClassCastException e) {
+        } catch (ClassCastException | NumberFormatException e) {
             log.error("[Presences@LatenessController::updateLatenessEvent] Failed to cast lateness event identifier");
             badRequest(request);
         }
