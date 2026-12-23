@@ -235,7 +235,7 @@ public interface EventService {
      * @param eventId event identifier
      * @param handler Function handler returning data
      */
-    void getActions(String eventId, Handler<Either<String, JsonArray>> handler);
+    void getActions(String eventId, java.util.List<String> structureIds, Handler<Either<String, JsonArray>> handler);
 
     /**
      * create event action

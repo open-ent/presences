@@ -1592,13 +1592,35 @@ public class DefaultEventService extends DBService implements EventService {
         });
     }
 
-    @Override
-    public void getActions(String event_id, Handler<Either<String, JsonArray>> handler) {
+    /**
+     * Requête des actions d'un évènement, limitée aux établissements indiqués : l'évènement est relié à son établissement par
+     * son registre (event.register_id → register.structure_id). structureIds null = aucune limite (super-administrateur).
+     * Exemple : évènement 7 du registre de l'établissement F, structureIds = [A] → aucune ligne.
+     */
+    public static JsonObject actionsStatement(long eventId, java.util.List<String> structureIds) {
+        JsonArray params = new JsonArray().add(eventId);
         String query = "SELECT ea.*, a.label as label FROM " + Presences.dbSchema + ".event_actions as ea" +
-                " INNER JOIN " + Presences.dbSchema + ".actions as a" +
-                " ON (a.id = ea.action_id)" + " WHERE event_id = ?" +
-                " ORDER BY created_date DESC;";
-        JsonArray params = new JsonArray().add(event_id);
+                " INNER JOIN " + Presences.dbSchema + ".actions as a ON (a.id = ea.action_id)" +
+                " INNER JOIN " + Presences.dbSchema + ".event as e ON (e.id = ea.event_id)" +
+                " INNER JOIN " + Presences.dbSchema + ".register as r ON (r.id = e.register_id)" +
+                " WHERE ea.event_id = ?";
+        if (structureIds != null) {
+            if (structureIds.isEmpty()) {
+                query += " AND FALSE";
+            } else {
+                query += " AND r.structure_id IN " + Sql.listPrepared(structureIds);
+                structureIds.forEach(params::add);
+            }
+        }
+        query += " ORDER BY ea.created_date DESC;";
+        return new JsonObject().put("statement", query).put("values", params);
+    }
+
+    @Override
+    public void getActions(String event_id, java.util.List<String> structureIds, Handler<Either<String, JsonArray>> handler) {
+        JsonObject statement = actionsStatement(Long.parseLong(event_id), structureIds);
+        String query = statement.getString("statement");
+        JsonArray params = statement.getJsonArray("values");
         Sql.getInstance().prepared(query, params, SqlResult.validResultHandler(res -> {
             if (res.isLeft()) {
                 LOGGER.error("[Presences@DefaultEventService] Failed to retrieve actions");

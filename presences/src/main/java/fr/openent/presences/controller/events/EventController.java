@@ -567,13 +567,36 @@ public class EventController extends ControllerHelper {
         }
     }
 
-    @Get("/events/:id/actions")
-    @ApiDoc("Get given structure")
-    @ResourceFilter(ActionRight.class)
+    /**
+     * Déclaration du droit de workflow « presences.action.create » (inventaire des rôles, profils, front). Son nom technique
+     * « EventController|get » est celui stocké dans les rôles : il ne doit pas changer. La route réelle est
+     * getActionsOfEvent : le framework n'exécute un @ResourceFilter que pour une route de type RESOURCE.
+     */
+    @Get("/rights/events/actions")
     @SecuredAction(Presences.CREATE_ACTION)
     public void get(final HttpServerRequest request) {
-        String eventId = request.getParam("id");
-        eventService.getActions(eventId, DefaultResponseHandler.arrayResponseHandler(request));
+        request.response().setStatusCode(501).end();
+    }
+
+    /**
+     * Actions d'un évènement, limitées aux établissements de l'usager (ex. un évènement de l'établissement F reste vide pour un
+     * usager de A). Identifiant non numérique : 400.
+     */
+    @Get("/events/:id/actions")
+    @ApiDoc("Get actions of an event")
+    @ResourceFilter(ActionRight.class)
+    @SecuredAction(value = "", type = ActionType.RESOURCE)
+    public void getActionsOfEvent(final HttpServerRequest request) {
+        final String eventId = request.getParam("id");
+        if (eventId == null || !eventId.matches("\\d{1,18}")) {
+            badRequest(request, "presences.event.id.invalid");
+            return;
+        }
+        UserUtils.getUserInfos(eb, request, user -> {
+            // super-administrateur : tous les établissements ; sinon uniquement ceux de l'usager
+            List<String> structures = fr.openent.presences.common.helper.WorkflowHelper.isSuperAdmin(user) ? null : user.getStructures();
+            eventService.getActions(eventId, structures, DefaultResponseHandler.arrayResponseHandler(request));
+        });
     }
 
     @Post("/events/actions")

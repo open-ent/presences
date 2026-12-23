@@ -2,10 +2,12 @@ package fr.openent.presences.controller;
 
 import fr.openent.presences.common.security.UserInStructure;
 import fr.openent.presences.constants.Actions;
+import fr.openent.presences.common.helper.WorkflowHelper;
 import fr.openent.presences.core.constants.Field;
 import fr.openent.presences.core.constants.UserType;
 import fr.openent.presences.enums.EventTypeEnum;
 import fr.openent.presences.enums.Markers;
+import fr.openent.presences.enums.WorkflowActions;
 import fr.openent.presences.enums.WorkflowActionsCouple;
 import fr.openent.presences.export.AbsencesCSVExport;
 import fr.openent.presences.security.AbsenceRight;
@@ -29,6 +31,7 @@ import org.entcore.common.http.filter.AdminFilter;
 import org.entcore.common.http.filter.ResourceFilter;
 import org.entcore.common.http.filter.Trace;
 import org.entcore.common.http.response.DefaultResponseHandler;
+import org.entcore.common.user.UserInfos;
 import org.entcore.common.user.UserUtils;
 
 import java.util.ArrayList;
@@ -69,6 +72,7 @@ public class AbsenceController extends ControllerHelper {
     @Post("/absence")
     @ApiDoc("Create absence")
     @ResourceFilter(CreateEventRight.class)
+    @SecuredAction(value = "", type = ActionType.RESOURCE)
     @Trace(Actions.ABSENCE_CREATION)
     public void postEvent(HttpServerRequest request) {
         RequestUtils.bodyToJson(request, event -> {
@@ -80,23 +84,39 @@ public class AbsenceController extends ControllerHelper {
                 badRequest(request);
                 return;
             }
-            UserUtils.getUserInfos(eb, request, user -> UserInStructure.authorize(structureId, studentId, eb, inStructure -> {
-                if (Boolean.TRUE.equals(inStructure)) {
-                    absenceService.create(event, user, true, either -> {
-                        if (either.isLeft()) {
-                            String message = String.format("[Presences@AbsenceController] failed to create absent or events %s", either.left().getValue());
-                            log.error(message);
-                            renderError(request);
-                        } else {
-                            JsonObject res = new JsonObject().put(Field.EVENTS, either.right().getValue());
-                            renderJson(request, res, 201);
-                        }
-                    });
-                } else {
+            UserUtils.getUserInfos(eb, request, user -> {
+                // Le filtre ne peut pas lire le corps (lisible une seule fois) : l'établissement du corps est contrôlé ici.
+                if (!peutCreerDans(user, structureId)) {
                     unauthorized(request, "presences.absences.user.not.in.structure");
+                    return;
                 }
-            }));
+                UserInStructure.authorize(structureId, studentId, eb, inStructure -> {
+                    if (Boolean.TRUE.equals(inStructure)) {
+                        absenceService.create(event, user, true, either -> {
+                            if (either.isLeft()) {
+                                String message = String.format("[Presences@AbsenceController] failed to create absent or events %s", either.left().getValue());
+                                log.error(message);
+                                renderError(request);
+                            } else {
+                                JsonObject res = new JsonObject().put(Field.EVENTS, either.right().getValue());
+                                renderJson(request, res, 201);
+                            }
+                        });
+                    } else {
+                        unauthorized(request, "presences.absences.user.not.in.structure");
+                    }
+                });
+            });
         });
+    }
+
+    /**
+     * Droit de création d'absence ET rattachement de l'usager à l'établissement du corps. Exemple : usager de A avec le droit,
+     * corps structure_id = F → faux ; élève de A sans le droit, structure_id = A → faux.
+     */
+    static boolean peutCreerDans(UserInfos user, String structureId) {
+        return user != null && WorkflowHelper.hasRightStrict(user, WorkflowActions.CREATE_EVENT.toString())
+                && WorkflowHelper.hasStructureStrict(user, structureId);
     }
 
     @Put("/absence/:id")
