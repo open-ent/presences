@@ -77,4 +77,11 @@ public class RegisterSheetHelperTest {
         JsonObject data = RegisterSheetHelper.buildData(register(1, students), null);
         Assert.assertEquals("&lt;b&gt;X&lt;/b&gt;", data.getJsonArray("students").getJsonObject(0).getString("name"));
     }
+
+    @Test
+    public void nomDeClasseDepuisLesElevesQuandLesGroupesN_ontPasDeNom() {
+        JsonObject register = register(1, new JsonArray().add(student("ABEL Léa", new JsonArray(), false, false)));
+        register.put("groups", new JsonArray().add(new JsonObject().put("id", "x").put("type", "CLASS")));
+        Assert.assertEquals("6A", RegisterSheetHelper.buildData(register, "Maths").getString("groups"));
+    }
 }

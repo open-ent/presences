@@ -56,7 +56,7 @@ public final class RegisterSheetHelper {
         }
 
         return new JsonObject()
-                .put("groups", join(names(register.getJsonArray("groups", new JsonArray()), "name")))
+                .put("groups", join(groupNames(register, students)))
                 .put("subject", escape(subjectName == null ? "" : subjectName))
                 .put("teachers", join(names(register.getJsonArray("teachers", new JsonArray()), "displayName")))
                 .put("date", dateOf(start))
@@ -98,6 +98,21 @@ public final class RegisterSheetHelper {
             if (!Boolean.TRUE.equals(((JsonObject) o).getBoolean("attendance"))) return true;
         }
         return false;
+    }
+
+    /**
+     * Noms des classes/groupes. Le registre ne porte que les identifiants des groupes (table sans nom) :
+     * à défaut de nom dans « groups », on prend les noms de groupe portés par les élèves (ex. « 6A »).
+     */
+    private static List<String> groupNames(JsonObject register, List<JsonObject> students) {
+        List<String> result = names(register.getJsonArray("groups", new JsonArray()), "name");
+        if (!result.isEmpty()) return result;
+        java.util.TreeSet<String> fromStudents = new java.util.TreeSet<>();
+        for (JsonObject student : students) {
+            String name = student.getString("group_name");
+            if (name != null && !name.isEmpty()) fromStudents.add(name);
+        }
+        return new ArrayList<>(fromStudents);
     }
 
     private static List<String> names(JsonArray array, String key) {
