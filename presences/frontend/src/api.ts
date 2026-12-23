@@ -160,7 +160,7 @@ export const searchStudents = async (structureId: string, q: string): Promise<St
 
 /** Absences d'un élève sur une période. */
 export const getStudentAbsences = async (structureId: string, studentId: string, start: string, end: string): Promise<Absence[]> => {
-  const url = `/presences/absences?structureId=${structureId}&startDate=${start}&endDate=${end}&studentId=${studentId}`;
+  const url = `/presences/absences?structure=${structureId}&start=${start}&end=${end}&student=${studentId}`;
   return json<{ all?: Absence[] } | Absence[]>(await fetch(url, base)).then((d) => (Array.isArray(d) ? d : d.all ?? []));
 };
 

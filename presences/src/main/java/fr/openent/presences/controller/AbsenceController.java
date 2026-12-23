@@ -9,6 +9,7 @@ import fr.openent.presences.enums.Markers;
 import fr.openent.presences.enums.WorkflowActionsCouple;
 import fr.openent.presences.export.AbsencesCSVExport;
 import fr.openent.presences.security.AbsenceRight;
+import fr.openent.presences.security.StructureParam;
 import fr.openent.presences.security.CreateEventRight;
 import fr.openent.presences.security.Manage;
 import fr.openent.presences.security.ManageAbsence;
@@ -225,7 +226,12 @@ public class AbsenceController extends ControllerHelper {
     @SecuredAction(value = "", type = ActionType.RESOURCE)
     @ResourceFilter(AbsenceRight.class)
     public void getAbsences(HttpServerRequest request) {
-        String structure = request.getParam(Field.STRUCTURE);
+        // Même résolution que le filtre AbsenceRight : le contrôle de droit et la requête portent sur le même établissement.
+        String structure = StructureParam.resolve(request.getParam(Field.STRUCTUREID), request.getParam(Field.STRUCTURE));
+        if (structure == null) {
+            badRequest(request);
+            return;
+        }
         String start = request.getParam(Field.START);
         String end = request.getParam(Field.END);
         // The list of user ids is completed later and then must be modifiable

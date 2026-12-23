@@ -12,7 +12,8 @@ import org.entcore.common.user.UserInfos;
 public class AbsenceRight implements ResourcesProvider {
     @Override
     public void authorize(HttpServerRequest request, Binding binding, UserInfos user, Handler<Boolean> handler) {
-        String structure = request.getParam(Field.STRUCTURE);
+        // Les routes et le front envoient « structureId » (chemin ou requête), l'ancien code lisait « structure » seul.
+        String structure = StructureParam.resolve(request.getParam(Field.STRUCTUREID), request.getParam(Field.STRUCTURE));
         // Le super-admin plateforme n'est pas forcément rattaché (user.getStructures()) à
         // l'établissement consulté ; sans ce contournement, le dashboard Pilotage lui est
         // inaccessible pour tout établissement hors de son propre rattachement.
