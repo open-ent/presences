@@ -15,6 +15,8 @@ export interface Editing { id: string; groupedId?: string; ownerId: string; stud
 export interface PunishmentForm {
   typeId: number | null;
   categoryId: CategoryId | null;
+  /** Libellé du type choisi (sert à reconnaître l'exclusion définitive, qui n'admet pas de sursis). */
+  typeLabel: string;
   structureId: string;
   studentIds: string[];
   description: string;
@@ -41,6 +43,7 @@ export const emptySlot = (): Slot => ({ date: '', startTime: '', endTime: '', pl
 export const emptyForm = (structureId: string): PunishmentForm => ({
   typeId: null,
   categoryId: null,
+  typeLabel: '',
   structureId,
   studentIds: [],
   description: '',
@@ -54,6 +57,26 @@ export const emptyForm = (structureId: string): PunishmentForm => ({
   suspendedDays: '',
   absence: { enabled: false, reasonId: null, followed: true },
 });
+
+/**
+ * Exclusion définitive ? Aucun indicateur n'existe en base (l'identifiant du type diffère par établissement et le
+ * libellé est modifiable) : on reconnaît le mot « définitive » dans le libellé, sans tenir compte des accents ni de la casse.
+ * Exemples : « Exclusion définitive » → vrai ; « EXCLUSION DEFINITIVE » → vrai ; « Exclusion temporaire » → faux.
+ */
+export function isDefinitiveType(label: string | undefined): boolean {
+  return (label ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().includes('definitive');
+}
+
+/**
+ * Durée d'une exclusion en jours CALENDAIRES, début et fin inclus (dates « AAAA-MM-JJ »), 0 si une date manque ou est invalide.
+ * Exemples : 02/11 → 06/11 = 5 jours ; 02/11 → 02/11 = 1 jour ; fin avant début = 0.
+ */
+export function exclusionDays(start: string, end: string): number {
+  if (!/^\d{4}-\d{2}-\d{2}/.test(start) || !/^\d{4}-\d{2}-\d{2}/.test(end)) return 0;
+  const d = (v: string) => Date.UTC(Number(v.slice(0, 4)), Number(v.slice(5, 7)) - 1, Number(v.slice(8, 10)));
+  const n = Math.round((d(end) - d(start)) / 86400000) + 1;
+  return n >= 1 ? n : 0;
+}
 
 const sec = (date: string, time: string) => `${date} ${time.length === 5 ? `${time}:00` : time}`;
 
@@ -77,7 +100,12 @@ export function formError(f: PunishmentForm): string | null {
   if (f.categoryId === 4) {
     if (!f.excludeStart || !f.excludeEnd) return 'period';
     if (f.excludeEnd < f.excludeStart) return 'period-order';
-    if (f.suspended && suspendedDaysValue(f.suspendedDays) === null) return 'suspension';
+    if (f.suspended) {
+      if (isDefinitiveType(f.typeLabel)) return 'suspension-definitive';
+      const days = suspendedDaysValue(f.suspendedDays);
+      if (days === null) return 'suspension';
+      if (days > exclusionDays(f.excludeStart, f.excludeEnd)) return 'suspension-max';
+    }
   }
   return null;
 }
@@ -182,6 +210,7 @@ export function formFromPunishment(p: RawPunishment, group: RawPunishment[] = []
     ...f,
     typeId: p.type?.id ?? null,
     categoryId: cat,
+    typeLabel: p.type?.label ?? '',
     studentIds: p.student?.id ? [p.student.id] : [],
     description: p.description ?? '',
     editing: { id: p.id, groupedId: p.grouped_punishment_id, ownerId: p.owner?.id ?? '', studentId: p.student?.id ?? '', studentName: p.student?.displayName ?? '', processed: Boolean(p.processed) },

@@ -8,7 +8,7 @@ import { api } from '../api';
 import { QueryErrors } from '../components/QueryErrors';
 import { StudentSearch } from '../components/StudentSearch';
 import { Pager } from '../components/Pager';
-import { audienceSelection, CATEGORY_LABEL, CategoryId, PunishmentForm, ProcessFilter, absenceStatus, anomalyStudents, emptyForm, emptySlot, formError, formFromPunishment, listParams } from '../punishments';
+import { audienceSelection, CATEGORY_LABEL, CategoryId, PunishmentForm, ProcessFilter, absenceStatus, anomalyStudents, emptyForm, emptySlot, exclusionDays, isDefinitiveType, formError, formFromPunishment, listParams } from '../punishments';
 import { canCreateType, useRights } from '../rights';
 import { useStructure } from '../structure';
 import { dateFr, schoolYear } from '../utils';
@@ -22,6 +22,8 @@ const FORM_ERRORS: Record<string, string> = {
   period: "Indiquez les dates de début et de fin de l'exclusion.",
   'period-order': 'La fin ne peut pas précéder le début.',
   suspension: "Indiquez une durée de sursis d'au moins 1 jour.",
+  'suspension-definitive': "Une exclusion définitive ne peut pas être assortie d'un sursis.",
+  'suspension-max': "Le sursis ne peut pas dépasser la durée de l'exclusion.",
 };
 
 /**
@@ -142,7 +144,7 @@ export function Punitions() {
 
   const onType = (value: string) => {
     const ty = allTypes.find((x) => x.id === Number(value));
-    set({ typeId: ty ? ty.id : null, categoryId: ty && ty.punishment_category_id ? (ty.punishment_category_id as CategoryId) : null });
+    set({ typeId: ty ? ty.id : null, typeLabel: ty?.label ?? '', suspended: false, suspendedDays: '', categoryId: ty && ty.punishment_category_id ? (ty.punishment_category_id as CategoryId) : null });
   };
 
   if (init && !structureId) {
@@ -322,16 +324,18 @@ export function Punitions() {
               <label>
                 <input type="checkbox" checked={form.mandatoryPresence} onChange={(e) => set({ mandatoryPresence: e.target.checked })} /> {t('incidents.exclusion.presence', { defaultValue: "Présence obligatoire dans l'établissement" })}
               </label>
+              {!isDefinitiveType(form.typeLabel) && (
               <label>
                 <input type="checkbox" data-suspended checked={form.suspended} onChange={(e) => set({ suspended: e.target.checked, suspendedDays: e.target.checked ? form.suspendedDays : '' })} /> {t('incidents.exclusion.suspended', { defaultValue: 'Exclusion avec sursis' })}
               </label>
-              {form.suspended && (
+              )}
+              {form.suspended && !isDefinitiveType(form.typeLabel) && (
                 <div>
                   <label htmlFor="pun-suspended-days" className="form-label">{t('incidents.exclusion.suspended.days', { defaultValue: 'Durée du sursis (en jours)' })}</label>
-                  <input id="pun-suspended-days" data-suspended-days type="number" min={1} step={1} className="form-control" value={form.suspendedDays} onChange={(e) => set({ suspendedDays: e.target.value })} />
+                  <input id="pun-suspended-days" data-suspended-days type="number" min={1} step={1} max={exclusionDays(form.excludeStart, form.excludeEnd) || undefined} className="form-control" value={form.suspendedDays} onChange={(e) => set({ suspendedDays: e.target.value })} />
                 </div>
               )}
-              <p className="text-muted w-100 m-0" data-suspended-help>{t('incidents.exclusion.suspended.help', { defaultValue: "Le sursis est la partie de l'exclusion dont l'exécution est suspendue. Exemple : une exclusion de 5 jours dont 3 jours avec sursis." })}</p>
+              <p className="text-muted w-100 m-0" data-suspended-help>{t('incidents.exclusion.suspended.help', { defaultValue: "Le sursis est la partie de l'exclusion dont l'exécution est suspendue. Exemple : une exclusion de 5 jours dont 3 jours avec sursis. Le sursis ne peut pas dépasser la durée de l'exclusion, et n'existe pas pour l'exclusion définitive." })}</p>
             </div>
           )}
           {isExclusion && (
@@ -375,8 +379,8 @@ export function Punitions() {
             <label htmlFor="pun-description" className="form-label">{t('incidents.description', { defaultValue: 'Description' })}</label>
             <textarea id="pun-description" className="form-control" rows={2} value={form.description} onChange={(e) => set({ description: e.target.value })} />
           </div>
-          {submitted && err && <div className="alert alert-warning" role="alert" data-form-error>{t(`incidents.punishment.error.${err}`, { defaultValue: FORM_ERRORS[err] })}</div>}
-          {createMut.isError && <div className="alert alert-warning" role="alert" data-create-error>{t('incidents.punishment.create.error', { defaultValue: "L'enregistrement a échoué." })}</div>}
+          {submitted && err && <div className="alert alert-warning" role="alert" data-form-error>{t(`incidents.punishment.error.${err}`, { defaultValue: FORM_ERRORS[err] })}{err === 'suspension-max' && ` (${form.suspendedDays} jours de sursis pour ${exclusionDays(form.excludeStart, form.excludeEnd)} jour${exclusionDays(form.excludeStart, form.excludeEnd) > 1 ? 's' : ''} d'exclusion)`}</div>}
+          {createMut.isError && <div className="alert alert-warning" role="alert" data-create-error>{createMut.error?.name === 'PunishmentRejected' ? createMut.error.message : t('incidents.punishment.create.error', { defaultValue: "L'enregistrement a échoué." })}</div>}
           <div className="d-flex gap-12">
             <button type="submit" className="btn btn-primary" data-save disabled={createMut.isPending}>{t('incidents.save', { defaultValue: 'Enregistrer' })}</button>
             <button type="button" className="btn btn-outline-secondary" onClick={() => setCreating(false)}>{t('incidents.cancel', { defaultValue: 'Annuler' })}</button>

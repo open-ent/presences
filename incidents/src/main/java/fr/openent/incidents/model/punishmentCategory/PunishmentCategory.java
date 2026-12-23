@@ -43,6 +43,20 @@ public abstract class PunishmentCategory extends Model {
     }
 
 
+    /** Libellé du type de punition (ex. « Exclusion définitive »), échoue si le type n'existe pas dans l'établissement. */
+    public static Future<String> getTypeLabel(Long typeId, String structureId) {
+        Promise<String> promise = Promise.promise();
+        String query = "SELECT label FROM " + Incidents.dbSchema + ".punishment_type WHERE id = ? AND structure_id = ?";
+        Sql.getInstance().prepared(query, new JsonArray().add(typeId).add(structureId), SqlResult.validUniqueResultHandler(result -> {
+            if (result.isLeft()) {
+                promise.fail("[Incidents@PunishmentCategory::getTypeLabel] Failed to get type " + result.left().getValue());
+                return;
+            }
+            promise.complete(result.right().getValue().getString(Field.LABEL));
+        }));
+        return promise.future();
+    }
+
     public static void getSpecifiedCategoryFromType(Long type_id, String structure_id, JsonObject body, Handler<AsyncResult<PunishmentCategory>> handler) {
         getCategoryLabelFromType(type_id, structure_id, result -> {
             if (result.failed()) {

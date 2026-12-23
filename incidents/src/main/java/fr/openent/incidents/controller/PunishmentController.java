@@ -1,5 +1,6 @@
 package fr.openent.incidents.controller;
 
+import fr.openent.incidents.model.InvalidPunishmentException;
 import fr.openent.incidents.constants.Actions;
 import fr.openent.incidents.enums.*;
 import fr.openent.incidents.export.PunishmentsCSVExport;
@@ -84,6 +85,10 @@ public class PunishmentController extends ControllerHelper {
                 punishmentService.create(user, body, result -> {
                     if (result.failed()) {
                         log.error(result.cause().getMessage());
+                        if (result.cause() instanceof InvalidPunishmentException) {
+                            badRequest(request, result.cause().getMessage());
+                            return;
+                        }
                         renderError(request);
                         return;
                     }
@@ -104,6 +109,10 @@ public class PunishmentController extends ControllerHelper {
                 punishmentService.update(user, body, result -> {
                     if (result.failed()) {
                         log.error(result.cause().getMessage());
+                        if (result.cause() instanceof InvalidPunishmentException) {
+                            badRequest(request, result.cause().getMessage());
+                            return;
+                        }
                         renderError(request);
                         return;
                     }
