@@ -7,6 +7,7 @@ import fr.openent.presences.common.service.*;
 import fr.openent.presences.constants.Actions;
 import fr.openent.presences.core.constants.*;
 import fr.openent.presences.enums.*;
+import fr.openent.presences.helper.EcrituresEtablissementHelper;
 import fr.openent.presences.helper.EventTypeHelper;
 import fr.openent.presences.helper.EvenementsEtablissementHelper;
 import fr.openent.presences.security.ActionRight;
@@ -485,7 +486,7 @@ public class EventController extends ControllerHelper {
     public void changeReasonEvents(HttpServerRequest request) {
         RequestUtils.bodyToJson(request, event -> {
             List<Long> ids = idsDesEvenements(event);
-            if (ids == null) {
+            if (ids == null || !EcrituresEtablissementHelper.motifBienForme(event.getValue("reasonId"))) {
                 badRequest(request);
                 return;
             }
@@ -493,26 +494,32 @@ public class EventController extends ControllerHelper {
                 // Un motif crée ou modifie des absences pour un élève et un établissement : ceux du corps s'ils sont donnés (ils doivent
                 // être ceux des évènements, ex. corps student_id = élève de F, évènements de A : refusé), sinon ceux LUS EN BASE sur
                 // les évènements (ex. écran React : {events:[{id:7}], reasonId:3} → élève et établissement du registre de l'évènement 7).
-                Integer reasonId = event.getValue("reasonId") instanceof Integer ? event.getInteger("reasonId") : null;
-                if (reasonId == null || reasonId == -1) {
+                // Le motif doit en outre être de l'établissement des évènements (ex. motif 3 de F sur un évènement de A : refusé ;
+                // -1 ou null : permis).
+                Object motif = event.getValue("reasonId");
+                if (EcrituresEtablissementHelper.sansMotif(motif)) {
                     eventService.changeReasonEvents(event, user, DefaultResponseHandler.defaultResponseHandler(request));
                     return;
                 }
+                Runnable poserLeMotif = () -> EcrituresEtablissementHelper.controlerMotif(request, motif,
+                        reasonId -> eventService.motifDesEtablissementsDesEvenements(reasonId, ids),
+                        () -> eventService.changeReasonEvents(event, user, DefaultResponseHandler.defaultResponseHandler(request)));
                 String eleveCorps = event.getString(Field.STUDENT_ID);
                 String etablissementCorps = event.getString(Field.STRUCTURE_ID);
                 if (eleveCorps != null && etablissementCorps != null) {
                     eventService.evenementsDeLEleveDansEtablissement(ids, eleveCorps, etablissementCorps)
+                            .onFailure(err -> renderError(request))
                             .onSuccess(ok -> {
                                 if (Boolean.TRUE.equals(ok)) {
-                                    eventService.changeReasonEvents(event, user, DefaultResponseHandler.defaultResponseHandler(request));
+                                    poserLeMotif.run();
                                 } else {
                                     unauthorized(request, "presences.event.not.in.structure");
                                 }
-                            })
-                            .onFailure(err -> renderError(request));
+                            });
                     return;
                 }
                 eventService.elevesEtEtablissementsDesEvenements(ids)
+                        .onFailure(err -> renderError(request))
                         .onSuccess(derives -> {
                             JsonArray eleves = derives.getJsonArray("students");
                             JsonArray etablissements = derives.getJsonArray("structures");
@@ -527,9 +534,8 @@ public class EventController extends ControllerHelper {
                             // sans créer ni modifier d'absence (ex. évènements de E1 et E2 : motif posé, absences inchangées).
                             event.put(Field.STUDENT_ID, eleves.size() == 1 ? eleves.getString(0) : null);
                             event.put(Field.STRUCTURE_ID, etablissements.size() == 1 ? etablissements.getString(0) : null);
-                            eventService.changeReasonEvents(event, user, DefaultResponseHandler.defaultResponseHandler(request));
-                        })
-                        .onFailure(err -> renderError(request));
+                            poserLeMotif.run();
+                        });
             });
         });
     }
@@ -681,6 +687,8 @@ public class EventController extends ControllerHelper {
                                     unauthorized(request, "presences.action.not.in.structure");
                                     return;
                                 }
+                                // L'auteur est l'usager connecté, jamais le « owner » du corps (ex. corps owner = u2, session u1 → u1).
+                                actionBody.put("owner", user.getUserId());
                                 eventService.createAction(actionBody, either -> {
                                     if (either.isLeft()) {
                                         log.error("[Presences@EventController::postAction] failed to create action", either.left().getValue());

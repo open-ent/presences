@@ -138,15 +138,34 @@ public class AbsenceController extends ControllerHelper {
                 badRequest(request);
                 return;
             }
+            // « student_id » sert aux évènements d'absence recréés ou mis à jour : il doit être celui de l'absence, et le motif
+            // « reason_id » doit être de son établissement.
+            if (!(absence.getValue(Field.STUDENT_ID) instanceof String) || !EcrituresEtablissementHelper.motifBienForme(absence.getValue(Field.REASON_ID))) {
+                badRequest(request);
+                return;
+            }
             // L'absence doit être d'un établissement de l'usager (ex. absence 7 de F : refusée à un usager de A).
-            controlerAbsences(request, Collections.singletonList(absenceId), user -> absenceService.update(absenceId, absence, user, true, either -> {
-                if (either.isLeft()) {
-                    log.error("[Presences@AbsenceController] failed to update absence", either.left().getValue());
-                    renderError(request);
-                } else {
-                    renderJson(request, either.right().getValue());
-                }
-            }));
+            controlerAbsences(request, Collections.singletonList(absenceId), user ->
+                    absenceService.absenceDeLEleve(absenceId, absence.getString(Field.STUDENT_ID))
+                            .onFailure(err -> renderError(request))
+                            .onSuccess(memeEleve -> {
+                                // Ex. absence 7 de l'élève E1, corps student_id = E2 : refusé (les évènements de E2 seraient créés).
+                                if (!Boolean.TRUE.equals(memeEleve)) {
+                                    unauthorized(request, "presences.absence.not.student");
+                                    return;
+                                }
+                                // Ex. motif 3 de l'établissement F sur une absence de A : refusé.
+                                EcrituresEtablissementHelper.controlerMotif(request, absence.getValue(Field.REASON_ID),
+                                        motif -> absenceService.motifDesEtablissementsDesAbsences(motif, Collections.singletonList(absenceId)),
+                                        () -> absenceService.update(absenceId, absence, user, true, either -> {
+                                            if (either.isLeft()) {
+                                                log.error("[Presences@AbsenceController] failed to update absence", either.left().getValue());
+                                                renderError(request);
+                                            } else {
+                                                renderJson(request, either.right().getValue());
+                                            }
+                                        }));
+                            }));
         });
     }
 
@@ -158,12 +177,15 @@ public class AbsenceController extends ControllerHelper {
     public void changeReasonAbsence(HttpServerRequest request) {
         RequestUtils.bodyToJson(request, absence -> {
             List<Long> ids = EcrituresEtablissementHelper.idsNumeriques(absence.getValue("ids"));
-            if (ids == null) {
+            if (ids == null || !EcrituresEtablissementHelper.motifBienForme(absence.getValue("reasonId"))) {
                 badRequest(request);
                 return;
             }
+            // Ex. motif 3 de l'établissement F sur des absences de A : refusé ; null ou -1 (« sans motif ») : toujours permis.
             controlerAbsences(request, ids, user ->
-                    absenceService.changeReasonAbsences(absence, user, DefaultResponseHandler.defaultResponseHandler(request))
+                    EcrituresEtablissementHelper.controlerMotif(request, absence.getValue("reasonId"),
+                            motif -> absenceService.motifDesEtablissementsDesAbsences(motif, ids),
+                            () -> absenceService.changeReasonAbsences(absence, user, DefaultResponseHandler.defaultResponseHandler(request)))
             );
         });
     }

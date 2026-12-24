@@ -1807,6 +1807,40 @@ public class DefaultEventService extends DBService implements EventService {
         return promise.future();
     }
 
+    /**
+     * Requête : parmi eventIds, total d'évènements existants et nombre de ceux dont le registre est d'un établissement qui a ce
+     * motif (ou dont le motif est global, structure_id '-1'). Exemple : motif 3 de F, évènements 7 (registre de F) et 8 (registre de A) → total 2, permis 1.
+     */
+    public static JsonObject motifStatement(Long reasonId, java.util.List<Long> eventIds) {
+        String query = "SELECT COUNT(*) AS total, COUNT(*) FILTER (WHERE EXISTS (SELECT 1 FROM " + Presences.dbSchema +
+                ".reason m WHERE m.id = ? AND (m.structure_id = r.structure_id OR m.structure_id = '-1'))) AS permis FROM " +
+                Presences.dbSchema + ".event as e INNER JOIN " + Presences.dbSchema + ".register as r ON (r.id = e.register_id)" +
+                " WHERE e.id IN " + Sql.listPrepared(eventIds);
+        JsonArray params = new JsonArray().add(reasonId);
+        eventIds.forEach(params::add);
+        return new JsonObject().put("statement", query).put("values", params);
+    }
+
+    @Override
+    public Future<Boolean> motifDesEtablissementsDesEvenements(Long reasonId, java.util.List<Long> eventIds) {
+        if (eventIds.isEmpty()) {
+            return Future.succeededFuture(true);
+        }
+        Promise<Boolean> promise = Promise.promise();
+        JsonObject statement = motifStatement(reasonId, eventIds);
+        Sql.getInstance().prepared(statement.getString("statement"), statement.getJsonArray("values"),
+                SqlResult.validUniqueResultHandler(res -> {
+                    if (res.isLeft()) {
+                        LOGGER.error("[Presences@DefaultEventService] Failed to check reason structure");
+                        promise.fail(res.left().getValue());
+                    } else {
+                        JsonObject row = res.right().getValue();
+                        promise.complete(row.getLong("total", 0L).equals(row.getLong("permis", 0L)));
+                    }
+                }));
+        return promise.future();
+    }
+
     @Override
     public void createAction(JsonObject actionBody, Handler<Either<String, JsonObject>> handler) {
         JsonArray statements = new JsonArray();

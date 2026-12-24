@@ -270,6 +270,12 @@ public interface EventService {
     Future<JsonObject> elevesEtEtablissementsDesEvenements(java.util.List<Long> eventIds);
 
     /**
+     * Vrai si le motif est utilisable pour TOUS les évènements EXISTANTS parmi eventIds : motif de l'établissement du registre de
+     * l'évènement, ou motif global (structure_id = '-1'). Exemple : motif 3 de l'établissement F, évènement 7 du registre de A → faux.
+     */
+    Future<Boolean> motifDesEtablissementsDesEvenements(Long reasonId, java.util.List<Long> eventIds);
+
+    /**
      * Vrai si le type d'action existe et si TOUS les évènements eventIds existent et sont dans l'établissement de ce type d'action.
      * Exemple : type d'action 3 de l'établissement F, évènement 7 du registre de A → faux ; évènement inexistant → faux.
      */

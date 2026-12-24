@@ -71,4 +71,37 @@ public final class EcrituresEtablissementHelper {
     public static Long idNumerique(String brut) {
         return brut != null && brut.matches("\\d{1,18}") ? Long.valueOf(brut) : null;
     }
+
+    /**
+     * Un motif demandé est absent/null (« sans motif ») ou un entier. Exemple : null → vrai ; 3 → vrai ; "3" ou 3.5 → faux.
+     */
+    public static boolean motifBienForme(Object brut) {
+        return brut == null || brut instanceof Integer;
+    }
+
+    /** « Sans motif » : absent, null ou -1 (valeur « sélection multiple » du front), jamais contrôlé. Exemple : null → vrai ; -1 → vrai ; 3 → faux. */
+    public static boolean sansMotif(Object brut) {
+        return brut == null || Integer.valueOf(-1).equals(brut);
+    }
+
+    /**
+     * Contrôle l'établissement d'un motif nommé : si motif est « sans motif », appelle suite directement ; sinon verif doit
+     * répondre vrai (motif de l'établissement des cibles ou global), sinon 401 « presences.reason.not.in.structure ».
+     * Exemple : motif 3 de F sur une absence de A → 401.
+     */
+    public static void controlerMotif(HttpServerRequest request, Object motif, Function<Long, Future<Boolean>> verif, Runnable suite) {
+        if (sansMotif(motif)) {
+            suite.run();
+            return;
+        }
+        verif.apply(((Number) motif).longValue())
+                .onSuccess(ok -> {
+                    if (Boolean.TRUE.equals(ok)) {
+                        suite.run();
+                    } else {
+                        Renders.unauthorized(request, "presences.reason.not.in.structure");
+                    }
+                })
+                .onFailure(err -> Renders.renderError(request));
+    }
 }
