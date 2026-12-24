@@ -1695,6 +1695,69 @@ public class DefaultEventService extends DBService implements EventService {
         return promise.future();
     }
 
+    /**
+     * Requête : parmi eventIds, total d'évènements existants et nombre de ceux de l'élève dans le registre de l'établissement.
+     * Exemple : évènements 7 (élève E1, établissement A) et 8 (élève E2, établissement A), élève E1, établissement A → total 2, permis 1.
+     */
+    public static JsonObject eleveStatement(java.util.List<Long> eventIds, String studentId, String structureId) {
+        String query = "SELECT COUNT(*) AS total, COUNT(*) FILTER (WHERE e.student_id = ? AND r.structure_id = ?) AS permis FROM " +
+                Presences.dbSchema + ".event as e INNER JOIN " + Presences.dbSchema + ".register as r ON (r.id = e.register_id)" +
+                " WHERE e.id IN " + Sql.listPrepared(eventIds);
+        JsonArray params = new JsonArray().add(studentId).add(structureId);
+        eventIds.forEach(params::add);
+        return new JsonObject().put("statement", query).put("values", params);
+    }
+
+    @Override
+    public Future<Boolean> evenementsDeLEleveDansEtablissement(java.util.List<Long> eventIds, String studentId, String structureId) {
+        if (eventIds.isEmpty()) {
+            return Future.succeededFuture(true);
+        }
+        Promise<Boolean> promise = Promise.promise();
+        JsonObject statement = eleveStatement(eventIds, studentId, structureId);
+        Sql.getInstance().prepared(statement.getString("statement"), statement.getJsonArray("values"),
+                SqlResult.validUniqueResultHandler(res -> {
+                    if (res.isLeft()) {
+                        LOGGER.error("[Presences@DefaultEventService] Failed to check events student and structure");
+                        promise.fail(res.left().getValue());
+                    } else {
+                        JsonObject row = res.right().getValue();
+                        promise.complete(row.getLong("total", 0L).equals(row.getLong("permis", 0L)));
+                    }
+                }));
+        return promise.future();
+    }
+
+    /**
+     * Requête : nombre d'évènements (distincts) parmi eventIds dont le registre est de l'établissement du type d'action.
+     * Exemple : type 3 (établissement F), évènements 7 (registre de F) et 8 (registre de A) → 1.
+     */
+    public static JsonObject actionStatement(Long actionId, java.util.List<Long> eventIds) {
+        String query = "SELECT COUNT(*) AS permis FROM " + Presences.dbSchema + ".event as e INNER JOIN " + Presences.dbSchema +
+                ".register as r ON (r.id = e.register_id) INNER JOIN " + Presences.dbSchema +
+                ".actions as a ON (a.id = ? AND a.structure_id = r.structure_id) WHERE e.id IN " + Sql.listPrepared(eventIds);
+        JsonArray params = new JsonArray().add(actionId);
+        eventIds.forEach(params::add);
+        return new JsonObject().put("statement", query).put("values", params);
+    }
+
+    @Override
+    public Future<Boolean> actionDansEtablissementDesEvenements(Long actionId, java.util.List<Long> eventIds) {
+        java.util.List<Long> distincts = eventIds.stream().distinct().collect(Collectors.toList());
+        Promise<Boolean> promise = Promise.promise();
+        JsonObject statement = actionStatement(actionId, distincts);
+        Sql.getInstance().prepared(statement.getString("statement"), statement.getJsonArray("values"),
+                SqlResult.validUniqueResultHandler(res -> {
+                    if (res.isLeft()) {
+                        LOGGER.error("[Presences@DefaultEventService] Failed to check action structure");
+                        promise.fail(res.left().getValue());
+                    } else {
+                        promise.complete(res.right().getValue().getLong("permis", 0L).equals((long) distincts.size()));
+                    }
+                }));
+        return promise.future();
+    }
+
     @Override
     public void createAction(JsonObject actionBody, Handler<Either<String, JsonObject>> handler) {
         JsonArray statements = new JsonArray();

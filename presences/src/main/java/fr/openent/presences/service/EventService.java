@@ -256,6 +256,19 @@ public interface EventService {
     Future<Boolean> evenementsDansEtablissements(java.util.List<Long> eventIds, java.util.List<String> structureIds);
 
     /**
+     * Vrai si tous les évènements EXISTANTS parmi eventIds sont ceux de cet élève, dans le registre de cet établissement
+     * (le changement de motif crée ou modifie des absences pour l'élève et l'établissement du corps de la requête).
+     * Exemple : évènement 7 de l'élève E1 dans l'établissement A, studentId = E2 ou structureId = F → faux.
+     */
+    Future<Boolean> evenementsDeLEleveDansEtablissement(java.util.List<Long> eventIds, String studentId, String structureId);
+
+    /**
+     * Vrai si le type d'action existe et si TOUS les évènements eventIds existent et sont dans l'établissement de ce type d'action.
+     * Exemple : type d'action 3 de l'établissement F, évènement 7 du registre de A → faux ; évènement inexistant → faux.
+     */
+    Future<Boolean> actionDansEtablissementDesEvenements(Long actionId, java.util.List<Long> eventIds);
+
+    /**
      * Retrieve student absence rate for given period
      *
      * @param student   student identifier

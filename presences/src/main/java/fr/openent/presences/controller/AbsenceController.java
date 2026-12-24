@@ -10,6 +10,7 @@ import fr.openent.presences.enums.Markers;
 import fr.openent.presences.enums.WorkflowActions;
 import fr.openent.presences.enums.WorkflowActionsCouple;
 import fr.openent.presences.export.AbsencesCSVExport;
+import fr.openent.presences.helper.EcrituresEtablissementHelper;
 import fr.openent.presences.security.AbsenceRight;
 import fr.openent.presences.common.security.StructureParam;
 import fr.openent.presences.security.CreateEventRight;
@@ -36,6 +37,7 @@ import org.entcore.common.user.UserUtils;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -126,17 +128,18 @@ public class AbsenceController extends ControllerHelper {
     @SecuredAction(value = "", type = ActionType.RESOURCE)
     @Trace(Actions.ABSENCE_UPDATE)
     public void update(final HttpServerRequest request) {
-        if (!request.params().contains("id")) {
+        Long absenceId = EcrituresEtablissementHelper.idNumerique(request.getParam("id"));
+        if (absenceId == null) {
             badRequest(request);
             return;
         }
-        Long absenceId = Long.parseLong(request.getParam("id"));
         RequestUtils.bodyToJson(request, absence -> {
             if (!isAbsenceBodyValid(absence)) {
                 badRequest(request);
                 return;
             }
-            UserUtils.getUserInfos(eb, request, user -> absenceService.update(absenceId, absence, user, true, either -> {
+            // L'absence doit être d'un établissement de l'usager (ex. absence 7 de F : refusée à un usager de A).
+            controlerAbsences(request, Collections.singletonList(absenceId), user -> absenceService.update(absenceId, absence, user, true, either -> {
                 if (either.isLeft()) {
                     log.error("[Presences@AbsenceController] failed to update absence", either.left().getValue());
                     renderError(request);
@@ -154,7 +157,12 @@ public class AbsenceController extends ControllerHelper {
     @Trace(Actions.ABSENCE_UPDATE_SET_REASON)
     public void changeReasonAbsence(HttpServerRequest request) {
         RequestUtils.bodyToJson(request, absence -> {
-            UserUtils.getUserInfos(eb, request, user ->
+            List<Long> ids = EcrituresEtablissementHelper.idsNumeriques(absence.getValue("ids"));
+            if (ids == null) {
+                badRequest(request);
+                return;
+            }
+            controlerAbsences(request, ids, user ->
                     absenceService.changeReasonAbsences(absence, user, DefaultResponseHandler.defaultResponseHandler(request))
             );
         });
@@ -167,7 +175,12 @@ public class AbsenceController extends ControllerHelper {
     @Trace(Actions.ABSENCE_REGULARISATION)
     public void regularizedAbsences(HttpServerRequest request) {
         RequestUtils.bodyToJson(request, absence -> {
-            UserUtils.getUserInfos(eb, request, user ->
+            List<Long> ids = EcrituresEtablissementHelper.idsNumeriques(absence.getValue("ids"));
+            if (ids == null) {
+                badRequest(request);
+                return;
+            }
+            controlerAbsences(request, ids, user ->
                     absenceService.changeRegularizedAbsences(absence, user, DefaultResponseHandler.defaultResponseHandler(request))
             );
         });
@@ -181,13 +194,20 @@ public class AbsenceController extends ControllerHelper {
     public void followAbsence(HttpServerRequest request) {
         RequestUtils.bodyToJson(request, pathPrefix + "absenceFollow", event -> {
             Boolean followed = event.getBoolean("followed", false);
-            JsonArray absenceIds = event.getJsonArray("absenceIds", new JsonArray());
-            if (absenceIds.size() == 0) {
+            List<Long> ids = EcrituresEtablissementHelper.idsNumeriques(event.getValue("absenceIds"));
+            if (ids == null) {
                 badRequest(request);
                 return;
             }
-            absenceService.followAbsence(absenceIds, followed, DefaultResponseHandler.defaultResponseHandler(request));
+            controlerAbsences(request, ids, user ->
+                    absenceService.followAbsence(event.getJsonArray("absenceIds"), followed, DefaultResponseHandler.defaultResponseHandler(request)));
         });
+    }
+
+    /** Contrôle que toutes les absences visées sont d'un établissement de l'usager (sinon 401 « presences.absence.not.in.structure »). */
+    private void controlerAbsences(HttpServerRequest request, List<Long> ids, io.vertx.core.Handler<UserInfos> suite) {
+        EcrituresEtablissementHelper.controler(eb, request, "presences.absence.not.in.structure",
+                structures -> absenceService.absencesDansEtablissements(ids, structures), suite);
     }
 
 
@@ -201,11 +221,17 @@ public class AbsenceController extends ControllerHelper {
     @SecuredAction(value = "", type = ActionType.RESOURCE)
     @Trace(Actions.ABSENCE_DELETION)
     public void delete(final HttpServerRequest request) {
-        if (!request.params().contains("id")) {
+        Long id = EcrituresEtablissementHelper.idNumerique(request.getParam("id"));
+        if (id == null || id > Integer.MAX_VALUE) {
             badRequest(request);
             return;
         }
-        Integer absenceId = Integer.parseInt(request.getParam("id"));
+        Integer absenceId = id.intValue();
+        // L'absence doit être d'un établissement de l'usager (ex. absence 7 de F : refusée à un usager de A).
+        controlerAbsences(request, Collections.singletonList(id), user -> supprimer(request, absenceId));
+    }
+
+    private void supprimer(HttpServerRequest request, Integer absenceId) {
         collectiveService.getCollectiveFromAbsence(Long.valueOf(absenceId), colleciveResult -> {
             if (colleciveResult.failed()) {
                 String message = "[Presences@AbsenceController::delete] Failed to retrieve collective from absence.";
@@ -295,11 +321,37 @@ public class AbsenceController extends ControllerHelper {
             String structureId = body.getString(Field.STRUCTURE_ID);
             String startAt = body.getString(Field.START_AT);
             String endAt = body.getString(Field.END_AT);
-
-            absenceService.restoreAbsences(structureId, startAt, endAt)
-                    .onSuccess(result -> renderJson(request, result))
-                    .onFailure(err -> renderError(request));
+            if (structureId == null) {
+                badRequest(request);
+                return;
+            }
+            UserUtils.getUserInfos(eb, request, user -> {
+                // Le filtre ne lit pas le corps : l'établissement visé doit être un de ceux que l'usager administre.
+                if (!peutRestaurerDans(user, structureId)) {
+                    unauthorized(request, "presences.absence.not.in.structure");
+                    return;
+                }
+                absenceService.restoreAbsences(structureId, startAt, endAt)
+                        .onSuccess(result -> renderJson(request, result))
+                        .onFailure(err -> renderError(request));
+            });
         });
+    }
+
+    /**
+     * Vrai si l'usager est super-administrateur ou administrateur local de CET établissement (périmètre de sa fonction).
+     * Exemple : administrateur local de A, structureId = F → faux.
+     */
+    static boolean peutRestaurerDans(UserInfos user, String structureId) {
+        if (user == null) {
+            return false;
+        }
+        if (WorkflowHelper.isSuperAdmin(user)) {
+            return true;
+        }
+        UserInfos.Function local = user.getFunctions() == null ? null
+                : user.getFunctions().get(org.entcore.common.user.DefaultFunctions.ADMIN_LOCAL);
+        return local != null && local.getScope() != null && local.getScope().contains(structureId);
     }
 
     @Get("/structures/:structureId/absences/markers")

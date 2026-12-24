@@ -489,8 +489,24 @@ public class EventController extends ControllerHelper {
                 badRequest(request);
                 return;
             }
-            EvenementsEtablissementHelper.controler(eb, eventService, request, ids, user ->
-                    eventService.changeReasonEvents(event, user, DefaultResponseHandler.defaultResponseHandler(request)));
+            EvenementsEtablissementHelper.controler(eb, eventService, request, ids, user -> {
+                // Un motif crée ou modifie des absences pour l'élève et l'établissement DU CORPS : les évènements doivent être ceux de
+                // cet élève dans cet établissement (ex. corps student_id = élève de F, évènements de A : refusé).
+                Integer reasonId = event.getValue("reasonId") instanceof Integer ? event.getInteger("reasonId") : null;
+                if (reasonId == null || reasonId == -1) {
+                    eventService.changeReasonEvents(event, user, DefaultResponseHandler.defaultResponseHandler(request));
+                    return;
+                }
+                eventService.evenementsDeLEleveDansEtablissement(ids, event.getString(Field.STUDENT_ID), event.getString(Field.STRUCTURE_ID))
+                        .onSuccess(ok -> {
+                            if (Boolean.TRUE.equals(ok)) {
+                                eventService.changeReasonEvents(event, user, DefaultResponseHandler.defaultResponseHandler(request));
+                            } else {
+                                unauthorized(request, "presences.event.not.in.structure");
+                            }
+                        })
+                        .onFailure(err -> renderError(request));
+            });
         });
     }
 
@@ -626,16 +642,30 @@ public class EventController extends ControllerHelper {
                 badRequest(request);
                 return;
             }
-            // Évènements visés (« eventId ») : seulement ceux des établissements de l'usager.
+            if (!(actionBody.getValue("actionId") instanceof Number)) {
+                badRequest(request);
+                return;
+            }
+            Long actionId = ((Number) actionBody.getValue("actionId")).longValue();
+            // Évènements visés (« eventId ») : seulement ceux des établissements de l'usager, et le type d'action (« actionId »)
+            // doit être celui de leur établissement (ex. type 3 de F sur un évènement de A : refusé).
             EvenementsEtablissementHelper.controler(eb, eventService, request, ids, user ->
-                    eventService.createAction(actionBody, either -> {
-                        if (either.isLeft()) {
-                            log.error("[Presences@EventController::postAction] failed to create action", either.left().getValue());
-                            renderError(request);
-                        } else {
-                            renderJson(request, either.right().getValue());
-                        }
-                    }));
+                    eventService.actionDansEtablissementDesEvenements(actionId, ids)
+                            .onFailure(err -> renderError(request))
+                            .onSuccess(ok -> {
+                                if (!Boolean.TRUE.equals(ok)) {
+                                    unauthorized(request, "presences.action.not.in.structure");
+                                    return;
+                                }
+                                eventService.createAction(actionBody, either -> {
+                                    if (either.isLeft()) {
+                                        log.error("[Presences@EventController::postAction] failed to create action", either.left().getValue());
+                                        renderError(request);
+                                    } else {
+                                        renderJson(request, either.right().getValue());
+                                    }
+                                });
+                            }));
         });
     }
 

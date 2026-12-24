@@ -132,6 +132,7 @@ public class EcrituresEvenementsEtablissementTest {
     }
     @Test public void motifDansSonEtablissementAccepte() {
         evenementsDe(true);
+        when(service.evenementsDeLEleveDansEtablissement(any(), any(), any())).thenReturn(Future.succeededFuture(true));
         controleur.changeReasonEvents(requete(null, EVENTS, false, "A"));
         verify(service).changeReasonEvents(any(JsonObject.class), any(), any());
     }
@@ -166,6 +167,7 @@ public class EcrituresEvenementsEtablissementTest {
     }
     @Test public void creationActionDansSonEtablissementAcceptee() {
         evenementsDe(true);
+        when(service.actionDansEtablissementDesEvenements(any(), any())).thenReturn(Future.succeededFuture(true));
         controleur.postAction(requete(null, ACTION, false, "A"));
         verify(service).createAction(any(), any());
     }
