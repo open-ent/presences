@@ -576,6 +576,31 @@ public class DefaultAbsenceService extends DBService implements AbsenceService {
                 }));
     }
 
+    /**
+     * Requête de mise à jour des absences d'élèves rattachées à une absence collective. Le motif de la collective est TOUJOURS
+     * recopié, y compris null : ex. PUT .../collectives/9 avec reasonId = null (motif retiré) → reason_id = null sur chaque absence
+     * d'élève, comme sur leurs évènements (updateEventsWithAbsents). Absent du corps, counsellor_regularisation reste inchangé.
+     */
+    public static JsonObject miseAJourDepuisCollectiveStatement(JsonObject absenceBody, Long collectiveId) {
+        String query = "UPDATE " + Presences.dbSchema + ".absence SET start_date = ?, end_date = ?, reason_id = ?";
+        JsonArray values = new JsonArray()
+                .add(absenceBody.getString("start_date"))
+                .add(absenceBody.getString("end_date"));
+
+        Integer reasonId = absenceBody.getInteger("reason_id");
+        if (reasonId != null) values.add(reasonId);
+        else values.addNull();
+
+        if (absenceBody.getBoolean("counsellor_regularisation") != null) {
+            query += ", counsellor_regularisation = ?";
+            values.add(absenceBody.getBoolean("counsellor_regularisation"));
+        }
+
+        query += " WHERE collective_id = ? AND structure_id = ?";
+        values.add(collectiveId).add(absenceBody.getString("structure_id"));
+        return new JsonObject().put("statement", query).put("values", values);
+    }
+
     @Override
     @SuppressWarnings("Unchecked")
     public void updateFromCollective(JsonObject absenceBody, UserInfos user, Long collectiveId, boolean editEvents, Handler<AsyncResult<JsonObject>> handler) {
@@ -589,27 +614,9 @@ public class DefaultAbsenceService extends DBService implements AbsenceService {
             }
             List<JsonObject> oldAbsences = oldAbsenceResult.right().getValue().getList();
 
-            String query = "UPDATE " + Presences.dbSchema + ".absence " +
-                    "SET start_date = ?, end_date = ?";
-
-            JsonArray values = new JsonArray()
-                    .add(absenceBody.getString("start_date"))
-                    .add(absenceBody.getString("end_date"));
-
-            Integer reasonId = absenceBody.getInteger("reason_id");
-            if (reasonId != null) {
-                query += ", reason_id = ?";
-                values.add(reasonId);
-            }
-
-            if (absenceBody.getBoolean("counsellor_regularisation") != null) {
-                query += ", counsellor_regularisation = ?";
-                values.add(absenceBody.getBoolean("counsellor_regularisation"));
-            }
-
-            query += " WHERE collective_id = ? AND structure_id = ?";
-            values.add(collectiveId)
-                    .add(absenceBody.getString("structure_id"));
+            JsonObject statement = miseAJourDepuisCollectiveStatement(absenceBody, collectiveId);
+            String query = statement.getString("statement");
+            JsonArray values = statement.getJsonArray("values");
 
             sql.prepared(query, values, SqlResult.validUniqueResultHandler(absenceResult -> {
                 if (absenceResult.isLeft()) {
