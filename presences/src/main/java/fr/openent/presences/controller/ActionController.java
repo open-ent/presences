@@ -92,6 +92,13 @@ public class ActionController extends ControllerHelper {
                 badRequest(request);
                 return;
             }
+            // Modification complète : label, abbreviation et hidden obligatoires (colonnes NOT NULL ; sans COALESCE, un champ absent
+            // n'est pas « inchangé »). Ex. {"id":3,"hidden":true} → 400 au lieu d'une erreur SQL 500.
+            if (!(actionBody.getValue("label") instanceof String) || !(actionBody.getValue("abbreviation") instanceof String)
+                    || !(actionBody.getValue("hidden") instanceof Boolean)) {
+                badRequest(request, "presences.action.update.fields.required");
+                return;
+            }
             // Le type d'action doit être d'un établissement de l'usager (ex. type 3 de F : refusé à un usager de A).
             controlerActions(request, ((Number) brut).longValue(), user -> actionService.put(actionBody, either -> {
                 if (either.isLeft()) {

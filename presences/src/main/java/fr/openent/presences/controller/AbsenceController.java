@@ -159,8 +159,16 @@ public class AbsenceController extends ControllerHelper {
                                         motif -> absenceService.motifDesEtablissementsDesAbsences(motif, Collections.singletonList(absenceId)),
                                         () -> absenceService.update(absenceId, absence, user, true, either -> {
                                             if (either.isLeft()) {
-                                                log.error("[Presences@AbsenceController] failed to update absence", either.left().getValue());
-                                                renderError(request);
+                                                String erreur = either.left().getValue();
+                                                // Erreurs typées du service : absence inexistante → 404 ; établissement du corps ≠ base → 401.
+                                                if (AbsenceService.ABSENCE_INTROUVABLE.equals(erreur)) {
+                                                    notFound(request, erreur);
+                                                } else if (AbsenceService.ABSENCE_AUTRE_ETABLISSEMENT.equals(erreur)) {
+                                                    unauthorized(request, erreur);
+                                                } else {
+                                                    log.error("[Presences@AbsenceController] failed to update absence", erreur);
+                                                    renderError(request);
+                                                }
                                             } else {
                                                 renderJson(request, either.right().getValue());
                                             }

@@ -9,6 +9,10 @@ import org.entcore.common.user.UserInfos;
 import java.util.List;
 
 public interface AbsenceService {
+    /** Erreur typée de {@link #update} : l'absence n'existe pas (réponse 404). Exemple : PUT /absence/999999. */
+    String ABSENCE_INTROUVABLE = "presences.absence.not.found";
+    /** Erreur typée de {@link #update} : le structure_id du corps n'est pas celui de l'absence (réponse 401). Exemple : absence de A, corps structure_id = X. */
+    String ABSENCE_AUTRE_ETABLISSEMENT = "presences.absence.structure.mismatch";
 
     /**
      * get absences
