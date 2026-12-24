@@ -3,14 +3,18 @@ package fr.openent.presences.controller;
 import fr.openent.presences.Presences;
 import fr.openent.presences.constants.Actions;
 import fr.openent.presences.export.CollectiveAbsencesCSVExport;
+import fr.openent.presences.helper.EcrituresEtablissementHelper;
 import fr.openent.presences.security.ManageCollectiveAbsences;
+import fr.openent.presences.service.AbsenceService;
 import fr.openent.presences.service.CollectiveAbsenceService;
+import fr.openent.presences.service.impl.DefaultAbsenceService;
 import fr.openent.presences.service.impl.DefaultCollectiveAbsenceService;
 import fr.wseduc.rs.*;
 import fr.wseduc.security.ActionType;
 import fr.wseduc.security.SecuredAction;
 import fr.wseduc.webutils.request.RequestUtils;
 import io.vertx.core.http.HttpServerRequest;
+import io.vertx.core.json.JsonObject;
 import org.entcore.common.controller.ControllerHelper;
 import org.entcore.common.http.filter.ResourceFilter;
 import org.entcore.common.http.filter.Trace;
@@ -21,10 +25,28 @@ import java.util.List;
 public class CollectiveAbsenceController extends ControllerHelper {
 
     private final CollectiveAbsenceService collectiveService;
+    private final AbsenceService absenceService;
 
     public CollectiveAbsenceController() {
         super();
         this.collectiveService = new DefaultCollectiveAbsenceService(eb);
+        this.absenceService = new DefaultAbsenceService(eb);
+    }
+
+    /** Pour les tests : services fournis. */
+    CollectiveAbsenceController(CollectiveAbsenceService collectiveService, AbsenceService absenceService) {
+        super();
+        this.collectiveService = collectiveService;
+        this.absenceService = absenceService;
+    }
+
+    /**
+     * Le motif « reasonId » d'une absence collective se répercute sur les absences de ses élèves (création ET mise à jour) : il doit
+     * être de l'établissement de l'URL ou global. Exemple : motif 3 de F sur /structures/A/absences/collectives → 401, rien n'est écrit ;
+     * reasonId absent ou null → permis.
+     */
+    public void avecMotifDeLEtablissement(HttpServerRequest request, JsonObject corps, String structureId, Runnable suite) {
+        EcrituresEtablissementHelper.controlerMotifDeCreation(request, corps.getValue("reasonId"), structureId, absenceService, suite);
     }
 
     @SecuredAction(value = Presences.MANAGE_COLLECTIVE_ABSENCES)
@@ -111,14 +133,14 @@ public class CollectiveAbsenceController extends ControllerHelper {
         RequestUtils.bodyToJson(request, pathPrefix + "collectiveAbsence", event -> {
             String structureId = request.getParam("structureId");
 
-            UserUtils.getUserInfos(eb, request, user -> collectiveService.create(event, user, structureId, result -> {
+            avecMotifDeLEtablissement(request, event, structureId, () -> UserUtils.getUserInfos(eb, request, user -> collectiveService.create(event, user, structureId, result -> {
                 if (result.failed()) {
                     log.error("[Presences@AbsenceCollectiveController] failed to create collective absence", result.cause());
                     renderError(request);
                 } else {
                     renderJson(request, result.result(), 201);
                 }
-            }));
+            })));
         });
     }
 
@@ -131,14 +153,15 @@ public class CollectiveAbsenceController extends ControllerHelper {
         Long id = Long.parseLong(request.getParam("id"));
         String structureId = request.getParam("structureId");
 
-        RequestUtils.bodyToJson(request, absence -> UserUtils.getUserInfos(eb, request, user -> collectiveService.update(absence, user, structureId, id, result -> {
-            if (result.failed()) {
-                log.error("[Presences@CollectiveAbsenceController] failed to update collective absence", result.cause());
-                renderError(request);
-            } else {
-                renderJson(request, result.result());
-            }
-        })));
+        RequestUtils.bodyToJson(request, absence -> avecMotifDeLEtablissement(request, absence, structureId,
+                () -> UserUtils.getUserInfos(eb, request, user -> collectiveService.update(absence, user, structureId, id, result -> {
+                    if (result.failed()) {
+                        log.error("[Presences@CollectiveAbsenceController] failed to update collective absence", result.cause());
+                        renderError(request);
+                    } else {
+                        renderJson(request, result.result());
+                    }
+                }))));
     }
 
 

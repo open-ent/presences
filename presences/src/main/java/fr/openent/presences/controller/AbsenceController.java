@@ -94,22 +94,31 @@ public class AbsenceController extends ControllerHelper {
                 }
                 UserInStructure.authorize(structureId, studentId, eb, inStructure -> {
                     if (Boolean.TRUE.equals(inStructure)) {
-                        absenceService.create(event, user, true, either -> {
-                            if (either.isLeft()) {
-                                String message = String.format("[Presences@AbsenceController] failed to create absent or events %s", either.left().getValue());
-                                log.error(message);
-                                renderError(request);
-                            } else {
-                                JsonObject res = new JsonObject().put(Field.EVENTS, either.right().getValue());
-                                renderJson(request, res, 201);
-                            }
-                        });
+                        creerAbsenceMotifControle(request, event, structureId, user);
                     } else {
                         unauthorized(request, "presences.absences.user.not.in.structure");
                     }
                 });
             });
         });
+    }
+
+    /**
+     * Crée l'absence une fois l'usager et l'élève contrôlés : le motif « reason_id » doit être de l'établissement du corps ou
+     * global. Exemple : motif 3 de F dans un corps structure_id = A → 401, rien n'est créé ; reason_id absent ou null → créée sans motif.
+     */
+    public void creerAbsenceMotifControle(HttpServerRequest request, JsonObject event, String structureId, UserInfos user) {
+        EcrituresEtablissementHelper.controlerMotifDeCreation(request, event.getValue(Field.REASON_ID), structureId, absenceService,
+                () -> absenceService.create(event, user, true, either -> {
+                    if (either.isLeft()) {
+                        String message = String.format("[Presences@AbsenceController] failed to create absent or events %s", either.left().getValue());
+                        log.error(message);
+                        renderError(request);
+                    } else {
+                        JsonObject res = new JsonObject().put(Field.EVENTS, either.right().getValue());
+                        renderJson(request, res, 201);
+                    }
+                }));
     }
 
     /**

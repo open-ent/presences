@@ -104,4 +104,18 @@ public final class EcrituresEtablissementHelper {
                 })
                 .onFailure(err -> Renders.renderError(request));
     }
+
+    /**
+     * Motif d'une CRÉATION (absence, absence collective) : bien formé (sinon 400), puis de l'établissement ou global (sinon 401
+     * « presences.reason.not.in.structure ») ; absent, null ou -1 : permis. Exemple : motif 3 de F, structureId = A → 401 ;
+     * motif absent → suite appelée.
+     */
+    public static void controlerMotifDeCreation(HttpServerRequest request, Object motif, String structureId,
+                                                fr.openent.presences.service.AbsenceService absenceService, Runnable suite) {
+        if (!motifBienForme(motif)) {
+            Renders.badRequest(request);
+            return;
+        }
+        controlerMotif(request, motif, id -> absenceService.motifDeLEtablissement(id, structureId), suite);
+    }
 }
