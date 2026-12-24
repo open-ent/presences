@@ -132,7 +132,9 @@ public class EcrituresEvenementsEtablissementTest {
     }
     @Test public void motifDansSonEtablissementAccepte() {
         evenementsDe(true);
-        when(service.evenementsDeLEleveDansEtablissement(any(), any(), any())).thenReturn(Future.succeededFuture(true));
+        // corps sans student_id ni structure_id (écran React) : élève et établissement lus en base
+        when(service.elevesEtEtablissementsDesEvenements(any())).thenReturn(Future.succeededFuture(new JsonObject()
+                .put("students", new io.vertx.core.json.JsonArray().add("E1")).put("structures", new io.vertx.core.json.JsonArray().add("A"))));
         controleur.changeReasonEvents(requete(null, EVENTS, false, "A"));
         verify(service).changeReasonEvents(any(JsonObject.class), any(), any());
     }

@@ -490,20 +490,44 @@ public class EventController extends ControllerHelper {
                 return;
             }
             EvenementsEtablissementHelper.controler(eb, eventService, request, ids, user -> {
-                // Un motif crée ou modifie des absences pour l'élève et l'établissement DU CORPS : les évènements doivent être ceux de
-                // cet élève dans cet établissement (ex. corps student_id = élève de F, évènements de A : refusé).
+                // Un motif crée ou modifie des absences pour un élève et un établissement : ceux du corps s'ils sont donnés (ils doivent
+                // être ceux des évènements, ex. corps student_id = élève de F, évènements de A : refusé), sinon ceux LUS EN BASE sur
+                // les évènements (ex. écran React : {events:[{id:7}], reasonId:3} → élève et établissement du registre de l'évènement 7).
                 Integer reasonId = event.getValue("reasonId") instanceof Integer ? event.getInteger("reasonId") : null;
                 if (reasonId == null || reasonId == -1) {
                     eventService.changeReasonEvents(event, user, DefaultResponseHandler.defaultResponseHandler(request));
                     return;
                 }
-                eventService.evenementsDeLEleveDansEtablissement(ids, event.getString(Field.STUDENT_ID), event.getString(Field.STRUCTURE_ID))
-                        .onSuccess(ok -> {
-                            if (Boolean.TRUE.equals(ok)) {
-                                eventService.changeReasonEvents(event, user, DefaultResponseHandler.defaultResponseHandler(request));
-                            } else {
+                String eleveCorps = event.getString(Field.STUDENT_ID);
+                String etablissementCorps = event.getString(Field.STRUCTURE_ID);
+                if (eleveCorps != null && etablissementCorps != null) {
+                    eventService.evenementsDeLEleveDansEtablissement(ids, eleveCorps, etablissementCorps)
+                            .onSuccess(ok -> {
+                                if (Boolean.TRUE.equals(ok)) {
+                                    eventService.changeReasonEvents(event, user, DefaultResponseHandler.defaultResponseHandler(request));
+                                } else {
+                                    unauthorized(request, "presences.event.not.in.structure");
+                                }
+                            })
+                            .onFailure(err -> renderError(request));
+                    return;
+                }
+                eventService.elevesEtEtablissementsDesEvenements(ids)
+                        .onSuccess(derives -> {
+                            JsonArray eleves = derives.getJsonArray("students");
+                            JsonArray etablissements = derives.getJsonArray("structures");
+                            // Un champ donné doit être l'unique valeur des évènements (ex. corps structure_id = F, évènements de A : refusé).
+                            boolean incoherent = (eleveCorps != null && !(eleves.size() == 1 && eleves.contains(eleveCorps)))
+                                    || (etablissementCorps != null && !(etablissements.size() == 1 && etablissements.contains(etablissementCorps)));
+                            if (incoherent) {
                                 unauthorized(request, "presences.event.not.in.structure");
+                                return;
                             }
+                            // Valeurs de la base, jamais celles du corps. Plusieurs élèves (ou établissements) : null → le service pose le motif
+                            // sans créer ni modifier d'absence (ex. évènements de E1 et E2 : motif posé, absences inchangées).
+                            event.put(Field.STUDENT_ID, eleves.size() == 1 ? eleves.getString(0) : null);
+                            event.put(Field.STRUCTURE_ID, etablissements.size() == 1 ? etablissements.getString(0) : null);
+                            eventService.changeReasonEvents(event, user, DefaultResponseHandler.defaultResponseHandler(request));
                         })
                         .onFailure(err -> renderError(request));
             });

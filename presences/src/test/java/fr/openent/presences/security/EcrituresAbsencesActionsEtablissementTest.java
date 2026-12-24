@@ -410,4 +410,87 @@ public class EcrituresAbsencesActionsEtablissementTest {
         verify(events, never()).evenementsDeLEleveDansEtablissement(any(), any(), any());
         verify(events).changeReasonEvents(any(JsonObject.class), any(), any());
     }
+
+    // ── PUT /events/reason : corps de l'écran React (sans student_id ni structure_id) ──
+    private static final String MOTIF_REACT = "{\"events\":[{\"id\":7}],\"reasonId\":3}";
+    /** Se comporte comme la requête SQL : « permis » seulement si élève ET établissement sont donnés (null ne correspond à rien). */
+    private void sqlEleveEtablissement() {
+        when(events.evenementsDansEtablissements(any(), any())).thenReturn(Future.succeededFuture(true));
+        when(events.evenementsDeLEleveDansEtablissement(any(), any(), any())).thenAnswer(inv ->
+                Future.succeededFuture(inv.getArgument(1) != null && inv.getArgument(2) != null));
+    }
+    private void evenementsDe(String[] eleves, String[] etablissements) {
+        when(events.elevesEtEtablissementsDesEvenements(any())).thenReturn(Future.succeededFuture(new JsonObject()
+                .put("students", new JsonArray(Arrays.asList(eleves))).put("structures", new JsonArray(Arrays.asList(etablissements)))));
+    }
+    private JsonObject corpsTransmis() {
+        org.mockito.ArgumentCaptor<JsonObject> c = org.mockito.ArgumentCaptor.forClass(JsonObject.class);
+        verify(events).changeReasonEvents(c.capture(), any(), any());
+        return c.getValue();
+    }
+    @Test public void motifDuReactSansEleveNiEtablissementAccepteAvecValeursDeLaBase() {
+        sqlEleveEtablissement();
+        evenementsDe(new String[]{"E1"}, new String[]{"A"});
+        SecureHttpServerRequest r = requete(null, MOTIF_REACT, false, "A");
+        eventCtrl.changeReasonEvents(r);
+        JsonObject transmis = corpsTransmis();
+        assertEquals("E1", transmis.getString("student_id"));
+        assertEquals("A", transmis.getString("structure_id"));
+    }
+    @Test public void motifSansEleveNiEtablissementIgnoreLesValeursDuCorpsPourLesAbsences() {
+        // élève et établissement du corps forgés : comparés à la base (refus), jamais utilisés tels quels
+        sqlEleveEtablissement();
+        evenementsDe(new String[]{"E1"}, new String[]{"A"});
+        SecureHttpServerRequest r = requete(null, "{\"events\":[{\"id\":7}],\"reasonId\":3,\"student_id\":\"E2\"}", false, "A");
+        eventCtrl.changeReasonEvents(r);
+        verify(events, never()).changeReasonEvents(any(JsonObject.class), any(), any());
+        assert401(r);
+    }
+    @Test public void motifAvecEtablissementSeulIncoherentRefuse() {
+        sqlEleveEtablissement();
+        evenementsDe(new String[]{"E1"}, new String[]{"A"});
+        SecureHttpServerRequest r = requete(null, "{\"events\":[{\"id\":7}],\"reasonId\":3,\"structure_id\":\"F\"}", false, "A");
+        eventCtrl.changeReasonEvents(r);
+        verify(events, never()).changeReasonEvents(any(JsonObject.class), any(), any());
+        assert401(r);
+    }
+    @Test public void motifAvecEtablissementSeulCoherentAccepteEtEleveDeLaBase() {
+        sqlEleveEtablissement();
+        evenementsDe(new String[]{"E1"}, new String[]{"A"});
+        eventCtrl.changeReasonEvents(requete(null, "{\"events\":[{\"id\":7}],\"reasonId\":3,\"structure_id\":\"A\"}", false, "A"));
+        JsonObject transmis = corpsTransmis();
+        assertEquals("E1", transmis.getString("student_id"));
+        assertEquals("A", transmis.getString("structure_id"));
+    }
+    @Test public void motifSurPlusieursElevesSansCorpsPoseLeMotifSansAbsence() {
+        // élève non unique : student_id null transmis → le service ne crée ni ne modifie d'absence
+        sqlEleveEtablissement();
+        evenementsDe(new String[]{"E1", "E2"}, new String[]{"A"});
+        eventCtrl.changeReasonEvents(requete(null, "{\"events\":[{\"id\":7},{\"id\":8}],\"reasonId\":3}", false, "A"));
+        JsonObject transmis = corpsTransmis();
+        assertNull(transmis.getString("student_id"));
+        assertEquals("A", transmis.getString("structure_id"));
+    }
+    @Test public void motifSurPlusieursElevesAvecEleveDuCorpsRefuse() {
+        sqlEleveEtablissement();
+        evenementsDe(new String[]{"E1", "E2"}, new String[]{"A"});
+        SecureHttpServerRequest r = requete(null, "{\"events\":[{\"id\":7},{\"id\":8}],\"reasonId\":3,\"student_id\":\"E1\"}", false, "A");
+        eventCtrl.changeReasonEvents(r);
+        verify(events, never()).changeReasonEvents(any(JsonObject.class), any(), any());
+        assert401(r);
+    }
+    @Test public void motifNullSansEleveNiEtablissementAccepteSansLecture() {
+        sqlEleveEtablissement();
+        eventCtrl.changeReasonEvents(requete(null, "{\"events\":[{\"id\":7}],\"reasonId\":null}", false, "A"));
+        verify(events, never()).elevesEtEtablissementsDesEvenements(any());
+        verify(events).changeReasonEvents(any(JsonObject.class), any(), any());
+    }
+    @Test public void motifEvenementDHorsEtablissementRefuseSansLireLaBase() {
+        when(events.evenementsDansEtablissements(any(), any())).thenReturn(Future.succeededFuture(false));
+        SecureHttpServerRequest r = requete(null, MOTIF_REACT, false, "A");
+        eventCtrl.changeReasonEvents(r);
+        verify(events, never()).elevesEtEtablissementsDesEvenements(any());
+        verify(events, never()).changeReasonEvents(any(JsonObject.class), any(), any());
+        assert401(r);
+    }
 }

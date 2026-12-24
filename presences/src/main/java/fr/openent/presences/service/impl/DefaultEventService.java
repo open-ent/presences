@@ -846,6 +846,12 @@ public class DefaultEventService extends DBService implements EventService {
             } else {
                 Boolean regularized = result.right().getValue().getList().get(0) instanceof JsonObject ?
                         result.right().getValue().getJsonObject(0).getBoolean(Field.COUNSELLOR_REGULARISATION, null) : null;
+                if (eventBody.getString(Field.STUDENT_ID) == null || eventBody.getString(Field.STRUCTURE_ID) == null) {
+                    // Élève ou établissement non déterminable (ex. évènements de deux élèves, corps sans student_id) : motif posé
+                    // sur les évènements, aucune absence correspondante créée ni modifiée.
+                    handler.handle(new Either.Right<>(new JsonObject().put(Field.STATUS, Field.OK)));
+                    return;
+                }
                 editCorrespondingAbsences(absenceEvent, user, eventBody.getString(Field.STUDENT_ID), eventBody.getString(Field.STRUCTURE_ID),
                         regularized, eventBody.getInteger(Field.REASONID), handler);
             }
@@ -1724,6 +1730,49 @@ public class DefaultEventService extends DBService implements EventService {
                         JsonObject row = res.right().getValue();
                         promise.complete(row.getLong("total", 0L).equals(row.getLong("permis", 0L)));
                     }
+                }));
+        return promise.future();
+    }
+
+    /**
+     * Requête : couples (élève, établissement du registre) distincts des évènements eventIds.
+     * Exemple : évènements 7 et 8 de l'élève E1 dans le registre de A → une ligne (E1, A).
+     */
+    public static JsonObject eleveEtEtablissementStatement(java.util.List<Long> eventIds) {
+        String query = "SELECT DISTINCT e.student_id, r.structure_id FROM " + Presences.dbSchema + ".event as e INNER JOIN " +
+                Presences.dbSchema + ".register as r ON (r.id = e.register_id) WHERE e.id IN " + Sql.listPrepared(eventIds);
+        JsonArray params = new JsonArray();
+        eventIds.forEach(params::add);
+        return new JsonObject().put("statement", query).put("values", params);
+    }
+
+    @Override
+    public Future<JsonObject> elevesEtEtablissementsDesEvenements(java.util.List<Long> eventIds) {
+        JsonObject vide = new JsonObject().put("students", new JsonArray()).put("structures", new JsonArray());
+        if (eventIds.isEmpty()) {
+            return Future.succeededFuture(vide);
+        }
+        Promise<JsonObject> promise = Promise.promise();
+        JsonObject statement = eleveEtEtablissementStatement(eventIds);
+        Sql.getInstance().prepared(statement.getString("statement"), statement.getJsonArray("values"),
+                SqlResult.validResultHandler(res -> {
+                    if (res.isLeft()) {
+                        LOGGER.error("[Presences@DefaultEventService] Failed to read events student and structure");
+                        promise.fail(res.left().getValue());
+                        return;
+                    }
+                    JsonArray students = new JsonArray();
+                    JsonArray structures = new JsonArray();
+                    for (Object o : res.right().getValue()) {
+                        JsonObject row = (JsonObject) o;
+                        if (row.getString("student_id") != null && !students.contains(row.getString("student_id"))) {
+                            students.add(row.getString("student_id"));
+                        }
+                        if (row.getString("structure_id") != null && !structures.contains(row.getString("structure_id"))) {
+                            structures.add(row.getString("structure_id"));
+                        }
+                    }
+                    promise.complete(new JsonObject().put("students", students).put("structures", structures));
                 }));
         return promise.future();
     }
