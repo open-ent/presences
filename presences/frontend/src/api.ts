@@ -5,6 +5,7 @@ import { nomComplet } from './utils';
 import i18n from 'i18next';
 
 import type { RegisterDetail } from './register';
+import { normalizeMissedHours, type MissedHours } from './missedHours';
 import { normalizeReason } from './utils';
 
 /** Motif d'absence de la structure. */
@@ -904,6 +905,12 @@ export const getStudentEvents = async (structureId: string, studentId: string, s
   return { all: data.all ?? {}, totals: data.totals ?? {} };
 };
 
+/** Heures manquées par matière et heures de la classe sur une période (`GET /presences/students/:id/missed-hours`). */
+export const getMissedHours = async (structureId: string, studentId: string, startAt: string, endAt: string): Promise<MissedHours> =>
+  normalizeMissedHours(await json<Partial<MissedHours>>(
+    await fetch(`/presences/students/${studentId}/missed-hours?structure_id=${structureId}&start_at=${startAt}&end_at=${endAt}`, base),
+  ));
+
 /** Enfant d'un responsable (`GET /presences/children?relativeId=`). */
 export interface Child {
   id: string;
@@ -986,5 +993,5 @@ export const api = {
   getPlannedAbsences, getAbsenceMarkers, setAbsenceReason, regularizeAbsences, getAlertSummary, searchAudiences, getAlerts, resetAlerts, getForgottenRegisters, getStatements,
   getStatementsPage, validateStatement, createStatement, getStatementReasons, getEvents, getEventsPage, getEventsFiltered, getTimeSlots, getEventActions, createEventAction, changeEventsReason, regularizeEvents,
   getExemptions, createExemption, getExemptionsPage, saveExemption, deleteExemption, getSubjects,
-  getPresences, getStudentEvents, getChildren,
+  getPresences, getStudentEvents, getMissedHours, getChildren,
 };

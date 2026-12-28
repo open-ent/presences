@@ -55,7 +55,7 @@ public class StudentController extends ControllerHelper {
 
     /**
      * Heures manquées de l'élève par matière, rapportées aux heures de sa classe (vue famille, même droit que le suivi :
-     * l'élève lui-même ou son responsable). Ex. : GET /presences/students/:id/missed-hours?structureId=…&start_at=2026-09-01&end_at=2026-12-31
+     * l'élève lui-même ou son responsable). Ex. : GET /presences/students/:id/missed-hours?structure_id=…&start_at=2026-09-01&end_at=2026-12-31
      */
     @Get("/students/:id/missed-hours")
     @ApiDoc("get missed hours by subject for a student, compared with the class hours")
