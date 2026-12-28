@@ -58,6 +58,10 @@
     },
     "noLatenessReason": {
       "type": "boolean"
+    },
+    "groupBy": {
+      "type": "string",
+      "enum": ["sector"]
     }
   },
   "required": [
