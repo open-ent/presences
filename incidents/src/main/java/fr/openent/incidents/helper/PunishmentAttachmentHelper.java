@@ -143,7 +143,7 @@ public final class PunishmentAttachmentHelper {
     }
 
     /**
-     * Qui peut ouvrir le fichier d'une punition : l'élève puni, l'un de ses responsables, ou le personnel qui a le droit de
+     * Qui peut ouvrir le fichier d'une punition : l'élève puni (sans condition de droit), l'un de ses responsables (avec le droit « famille »), ou le personnel qui a le droit de
      * lire les punitions (et qui est rattaché à l'établissement de la punition). Un autre élève, ou le responsable d'un autre
      * élève, est refusé.
      * Exemple : parent de l'élève A, punition de l'élève A -> oui ; même parent, punition de l'élève B -> non.
@@ -153,7 +153,9 @@ public final class PunishmentAttachmentHelper {
         if (user == null || find(punishment, fileId) == null) return false;
         String studentId = punishment.getString(Field.STUDENT_ID);
         List<String> children = user.getChildrenIds() == null ? new ArrayList<>() : user.getChildrenIds();
-        if (familyRight && studentId != null && (studentId.equals(user.getUserId()) || children.contains(studentId))) {
+        // L'élève puni lit les fichiers de SA punition sans droit workflow : ce sont ses propres données.
+        if (studentId != null && studentId.equals(user.getUserId())) return true;
+        if (familyRight && studentId != null && children.contains(studentId)) {
             return true;
         }
         if (superAdmin) return true;
