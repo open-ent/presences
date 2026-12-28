@@ -99,8 +99,23 @@ public class PunishmentAttachmentHelperTest {
     }
 
     @Test
-    public void familyWithoutWorkflowRightIsRefused() {
-        assertFalse(PunishmentAttachmentHelper.canRead(user("e1", "s1"), punishment("e1", "s1", file("a", "1.pdf", 1)), "a", false, false, false));
+    public void punishedStudentWithoutWorkflowRightIsAllowed() {
+        assertTrue(PunishmentAttachmentHelper.canRead(user("e1", "s1"), punishment("e1", "s1", file("a", "1.pdf", 1)), "a", false, false, false));
+    }
+
+    @Test
+    public void otherStudentWithoutWorkflowRightIsRefused() {
+        assertFalse(PunishmentAttachmentHelper.canRead(user("e2", "s1"), punishment("e1", "s1", file("a", "1.pdf", 1)), "a", false, false, false));
+    }
+
+    @Test
+    public void parentWithoutWorkflowRightIsRefused() {
+        assertFalse(PunishmentAttachmentHelper.canRead(user("p1", "s1", "e1"), punishment("e1", "s1", file("a", "1.pdf", 1)), "a", false, false, false));
+    }
+
+    @Test
+    public void punishedStudentCannotReadFileOfAnotherPunitionWithoutRight() {
+        assertFalse(PunishmentAttachmentHelper.canRead(user("e1", "s1"), punishment("e1", "s1", file("a", "1.pdf", 1)), "b", false, false, false));
     }
 
     @Test
