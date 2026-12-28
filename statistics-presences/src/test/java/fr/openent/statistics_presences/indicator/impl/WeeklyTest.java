@@ -59,10 +59,11 @@ public class WeeklyTest extends DBService {
 
         search = new WeeklySearch(new StatisticsFilter(STRUCTURE_ID, filter));
 
-        String expected = "[{\"$match\":{\"structure\":\"111\",\"start_date\":{\"$lt\":\"2021-06-30 23:59:59\"}," +
-                "\"end_date\":{\"$gt\":\"2021-06-01 08:00:00\"},\"audiences\":{\"$in\":[\"222\"]}," +
-                "\"$or\":[{\"type\":\"NO_REASON\"},{\"type\":\"UNREGULARIZED\"," +
-                "\"reason\":{\"$in\":[12,13]}}]}}," +
+        // Même filtre qu'avant (structure, dates, classes ET types/motifs en OU), mais sérialisé par le pilote
+        // MongoDB actuel en {"$and": [...]} imbriqués ; le filtre de types avait disparu à la migration (526e147e).
+        String expected = "[{\"$match\":{\"$and\":[{\"$and\":[{\"structure\":\"111\"},{\"start_date\":{\"$lt\":\"2021-06-30 23:59:59\"}}," +
+                "{\"end_date\":{\"$gt\":\"2021-06-01 08:00:00\"}},{\"audiences\":{\"$in\":[\"222\"]}}]}," +
+                "{\"$or\":[{\"$and\":[{\"type\":\"NO_REASON\"}]},{\"$and\":[{\"type\":\"UNREGULARIZED\"},{\"reason\":{\"$in\":[12,13]}}]}]}]}}," +
                 "{\"$addFields\":{\"dayOfWeek\":{\"$isoDayOfWeek\":{\"$dateFromString\":{\"dateString\":\"$start_date\"}}}}}," +
                 "{\"$unwind\":\"$slots\"}," +
                 "{\"$group\":{\"_id\":{\"slot\":\"$slots\",\"dayOfWeek\":\"$dayOfWeek\"},\"count\":{\"$sum\":1}}}," +
@@ -76,6 +77,48 @@ public class WeeklyTest extends DBService {
 
         this.weekly.retrieveStatistics(search.countEventTypedBySlotsCommand());
 
+    }
+
+    /**
+     * Sans type ni motif choisi, le filtre de types n'ajoute aucune condition : pas de « $or », pas de « type »
+     * (seul un {} vide, neutre, accompagne le filtre de base).
+     */
+    @Test
+    public void testMatchSansTypeNiMotifNAjouteAucuneCondition(TestContext ctx) throws Exception {
+        String match = matchOf(Collections.emptyList(), Collections.emptyList());
+        ctx.assertFalse(match.contains("$or"), match);
+        ctx.assertFalse(match.contains("\"type\""), match);
+        ctx.assertFalse(match.contains("\"reason\""), match);
+    }
+
+    /** Avec un type choisi sans motif (ex. NO_REASON), le filtre « type » est présent, sans condition de motif. */
+    @Test
+    public void testMatchAvecUnTypeContientLeFiltreDeType(TestContext ctx) throws Exception {
+        String match = matchOf(Collections.singletonList(NO_REASON), Collections.emptyList());
+        ctx.assertTrue(match.contains("{\"type\":\"NO_REASON\"}"), match);
+        ctx.assertFalse(match.contains("\"reason\""), match);
+    }
+
+    /** Avec un type à motifs (ex. UNREGULARIZED + motifs 12 et 13), le filtre porte aussi les motifs choisis. */
+    @Test
+    public void testMatchAvecUnTypeEtDesMotifsContientLesMotifs(TestContext ctx) throws Exception {
+        String match = matchOf(Collections.singletonList(UNREGULARIZED), REASON_IDS);
+        ctx.assertTrue(match.contains("{\"type\":\"UNREGULARIZED\"}"), match);
+        ctx.assertTrue(match.contains("{\"reason\":{\"$in\":[12,13]}}"), match);
+    }
+
+    /** Renvoie le « $match » du pipeline des événements pour les types et motifs donnés. */
+    private String matchOf(List<String> types, List<Integer> reasons) {
+        JsonObject filter = new JsonObject()
+                .put(StatisticsFilter.StatisticsFilterField.START, START)
+                .put(StatisticsFilter.StatisticsFilterField.END, END)
+                .put(StatisticsFilter.StatisticsFilterField.AUDIENCES, AUDIENCE_IDS)
+                .put(StatisticsFilter.StatisticsFilterField.TYPES, types)
+                .put(StatisticsFilter.StatisticsFilterField.REASONS, reasons)
+                .put(StatisticsFilter.StatisticsFilterField.PUNISHMENT_TYPES, Collections.emptyList());
+        WeeklySearch weeklySearch = new WeeklySearch(new StatisticsFilter(STRUCTURE_ID, filter));
+        return weeklySearch.countEventTypedBySlotsCommand().getJsonArray("pipeline").getJsonObject(0)
+                .getJsonObject("$match").toString();
     }
 
     @Test

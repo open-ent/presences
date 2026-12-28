@@ -74,7 +74,7 @@ public class WeeklySearch {
             filters.add(Filters.eq(Field.USER, this.filter.userId()));
         }
 
-        return Filters.and(filters);
+        return filterType(Filters.and(filters));
     }
 
     private Bson matchCountStudents() {
