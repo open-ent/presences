@@ -16,6 +16,7 @@ import io.vertx.core.logging.LoggerFactory;
 import org.entcore.common.sql.Sql;
 import org.entcore.common.sql.SqlResult;
 
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -24,6 +25,17 @@ import java.util.stream.Collectors;
 public class DefaultNotebookService implements NotebookService {
 
     private static final Logger log = LoggerFactory.getLogger(DefaultNotebookService.class);
+
+    /** Type utilisé quand la saisie n'en précise pas (comportement historique : carnet oublié). */
+    static final String DEFAULT_TYPE = "FORGOTTEN";
+
+    /** Types de défaut de carnet acceptés ; doit rester aligné sur la contrainte de la migration 066. */
+    public static final List<String> TYPES = Arrays.asList("FORGOTTEN", "MISSING_SIGNATURE", "NOT_KEPT");
+
+    /** Vrai si le type est absent (valeur par défaut) ou fait partie des types connus. Ex. : « NOT_KEPT » oui, « XYZ » non. */
+    public static boolean isValidType(String type) {
+        return type == null || TYPES.contains(type);
+    }
 
     @Override
     public void get(String studentId, String startDate, String endDate, Handler<Either<String, JsonArray>> handler) {
@@ -105,7 +117,7 @@ public class DefaultNotebookService implements NotebookService {
             return;
         }
         JsonArray params = new JsonArray();
-        String query = "SELECT id, student_id, structure_id, to_char(date, 'YYYY-MM-DD') as date" +
+        String query = "SELECT id, student_id, structure_id, to_char(date, 'YYYY-MM-DD') as date, type, created_by" +
                 " FROM " + Presences.dbSchema + ".forgotten_notebook WHERE student_id IN "
                 + Sql.listPrepared(studentIds.toArray()) + " ";
         params.addAll(new JsonArray(studentIds));
@@ -119,20 +131,28 @@ public class DefaultNotebookService implements NotebookService {
 
     @Override
     public void create(JsonObject notebookBody, Handler<Either<String, JsonObject>> handler) {
+        create(notebookBody, null, handler);
+    }
+
+    @Override
+    public void create(JsonObject notebookBody, String userId, Handler<Either<String, JsonObject>> handler) {
         JsonArray params = new JsonArray();
-        String query = "INSERT INTO " + Presences.dbSchema + ".forgotten_notebook(date, student_id, structure_id) " +
-                "VALUES (?, ?, ?) RETURNING id;";
+        String query = "INSERT INTO " + Presences.dbSchema + ".forgotten_notebook(date, student_id, structure_id, type, created_by) " +
+                "VALUES (?, ?, ?, ?, ?) RETURNING id;";
         params.add(notebookBody.getString("date"));
         params.add(notebookBody.getString("studentId"));
         params.add(notebookBody.getString("structureId"));
+        params.add(notebookBody.getString("type", DEFAULT_TYPE));
+        params.add(userId == null ? (Object) null : userId);
         Sql.getInstance().prepared(query, params, SqlResult.validUniqueResultHandler(handler));
     }
 
     @Override
     public void update(Integer notebookId, JsonObject notebookBody, Handler<Either<String, JsonObject>> handler) {
         JsonArray params = new JsonArray();
-        String query = "UPDATE " + Presences.dbSchema + ".forgotten_notebook SET date = ? WHERE id = ? RETURNING id;";
+        String query = "UPDATE " + Presences.dbSchema + ".forgotten_notebook SET date = ?, type = COALESCE(?, type) WHERE id = ? RETURNING id;";
         params.add(notebookBody.getString("date"));
+        params.add(notebookBody.getString("type"));
         params.add(notebookId);
         Sql.getInstance().prepared(query, params, SqlResult.validUniqueResultHandler(handler));
     }
@@ -158,7 +178,7 @@ public class DefaultNotebookService implements NotebookService {
         if (countTotal) {
             query = "SELECT COUNT(*)";
         } else {
-            query = "SELECT id, student_id, structure_id, to_char(date, 'YYYY-MM-DD') as date";
+            query = "SELECT id, student_id, structure_id, to_char(date, 'YYYY-MM-DD') as date, type, created_by";
         }
         query += " FROM " + Presences.dbSchema + ".forgotten_notebook WHERE student_id IN " + Sql.listPrepared(studentIds);
         params.addAll(new JsonArray(studentIds));
@@ -198,7 +218,7 @@ public class DefaultNotebookService implements NotebookService {
         Promise<Map<String, JsonObject>> promise = Promise.promise();
 
         JsonArray params = new JsonArray();
-        String query = "SELECT id, student_id, structure_id, to_char(date, 'YYYY-MM-DD') as date" +
+        String query = "SELECT id, student_id, structure_id, to_char(date, 'YYYY-MM-DD') as date, type, created_by" +
                 getFromWhereQuery(params, structureId, startDate, endDate, studentIds) +
                 " ORDER BY forgotten_notebook.date DESC ";
 

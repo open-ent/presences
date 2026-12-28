@@ -19,6 +19,7 @@ import org.entcore.common.controller.ControllerHelper;
 import org.entcore.common.http.filter.ResourceFilter;
 import org.entcore.common.http.filter.Trace;
 import org.entcore.common.http.response.DefaultResponseHandler;
+import org.entcore.common.user.UserUtils;
 
 import java.util.List;
 
@@ -111,7 +112,13 @@ public class NotebookController extends ControllerHelper {
                 badRequest(request);
                 return;
             }
-            notebookService.create(notebookBody, DefaultResponseHandler.defaultResponseHandler(request));
+            if (!DefaultNotebookService.isValidType(notebookBody.getString("type"))) {
+                badRequest(request, "Type de défaut de carnet inconnu");
+                return;
+            }
+            UserUtils.getUserInfos(eb, request, user ->
+                    notebookService.create(notebookBody, user == null ? null : user.getUserId(),
+                            DefaultResponseHandler.defaultResponseHandler(request)));
         });
     }
 
@@ -129,6 +136,10 @@ public class NotebookController extends ControllerHelper {
         RequestUtils.bodyToJson(request, notebookBody -> {
             if (!notebookBody.containsKey("date")) {
                 badRequest(request);
+                return;
+            }
+            if (!DefaultNotebookService.isValidType(notebookBody.getString("type"))) {
+                badRequest(request, "Type de défaut de carnet inconnu");
                 return;
             }
             notebookService.update(notebookId, notebookBody, DefaultResponseHandler.defaultResponseHandler(request));
