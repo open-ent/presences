@@ -9,6 +9,7 @@ import io.vertx.core.logging.LoggerFactory;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.function.Consumer;
 import java.util.function.Function;
 
 /**
@@ -24,9 +25,17 @@ public class PunishmentAttachmentCleaner {
     /** Nombre de punitions qui référencent encore le fichier dont l'identifiant est donné. */
     private final Function<String, Future<Long>> referenceCounter;
 
+    /** Appelé pour chaque fichier retiré, afin d'effacer aussi sa trace de dépôt. */
+    private final Consumer<String> onRemoved;
+
     public PunishmentAttachmentCleaner(Storage storage, Function<String, Future<Long>> referenceCounter) {
+        this(storage, referenceCounter, id -> { });
+    }
+
+    public PunishmentAttachmentCleaner(Storage storage, Function<String, Future<Long>> referenceCounter, Consumer<String> onRemoved) {
         this.storage = storage;
         this.referenceCounter = referenceCounter;
+        this.onRemoved = onRemoved;
     }
 
     /** À appeler APRÈS la suppression / la modification en base. Retourne les identifiants réellement retirés du stockage. */
@@ -52,6 +61,7 @@ public class PunishmentAttachmentCleaner {
             Promise<String> promise = Promise.promise();
             storage.removeFile(fileId, result -> {
                 if (result != null && "ok".equals(result.getString("status"))) {
+                    onRemoved.accept(fileId);
                     promise.complete(fileId);
                 } else {
                     LOGGER.error("[Incidents@PunishmentAttachmentCleaner::removeIfUnreferenced] Failed to remove file " + fileId);

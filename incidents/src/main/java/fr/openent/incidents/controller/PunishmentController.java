@@ -4,6 +4,7 @@ import fr.openent.incidents.model.InvalidPunishmentException;
 import fr.openent.incidents.constants.Actions;
 import fr.openent.incidents.enums.*;
 import fr.openent.incidents.export.PunishmentsCSVExport;
+import fr.openent.incidents.helper.PunishmentAttachmentDeposits;
 import fr.openent.incidents.helper.PunishmentAttachmentHelper;
 import fr.openent.incidents.security.punishment.PunishmentAttachmentViewRight;
 import fr.openent.incidents.security.punishment.PunishmentsManageRight;
@@ -85,21 +86,38 @@ public class PunishmentController extends ControllerHelper {
     @SecuredAction(value = "", type = ActionType.RESOURCE)
     @ResourceFilter(PunishmentsManageRight.class)
     public void uploadAttachment(final HttpServerRequest request) {
-        storage.writeUploadFile(request, PunishmentAttachmentHelper.MAX_SIZE, upload -> {
+        UserUtils.getUserInfos(eb, request, user -> storage.writeUploadFile(request, PunishmentAttachmentHelper.MAX_SIZE, upload -> {
             if (!"ok".equals(upload.getString("status"))) {
                 log.error("[Incidents@PunishmentController::uploadAttachment] Failed to save file: " + upload.getString("message"));
                 badRequest(request, "Le fichier n'a pas pu être enregistré (taille maximale "
                         + (PunishmentAttachmentHelper.MAX_SIZE / (1024 * 1024)) + " Mo).");
                 return;
             }
+            String fileId = upload.getString("_id");
             JsonObject metadata = upload.getJsonObject("metadata", new JsonObject());
-            JsonObject file = new JsonObject()
-                    .put(Field.ID, upload.getString("_id"))
-                    .put(PunishmentAttachmentHelper.NAME, metadata.getString("filename", metadata.getString("name", "fichier")))
-                    .put(PunishmentAttachmentHelper.CONTENT_TYPE, metadata.getString("content-type"))
-                    .put(PunishmentAttachmentHelper.SIZE, metadata.getLong("size"));
-            renderJson(request, file);
-        });
+            // Taille RÉELLE lue dans le stockage, jamais celle annoncée par le client. Exemple : 12 Mo déposés -> refusé et retiré.
+            storage.fileStats(fileId, stats -> {
+                if (stats.failed() || stats.result().getSizeInBytes() > PunishmentAttachmentHelper.MAX_SIZE) {
+                    storage.removeFile(fileId, removed -> { });
+                    badRequest(request, "Le fichier dépasse la taille maximale de "
+                            + (PunishmentAttachmentHelper.MAX_SIZE / (1024 * 1024)) + " Mo.");
+                    return;
+                }
+                JsonObject file = new JsonObject()
+                        .put(Field.ID, fileId)
+                        .put(PunishmentAttachmentHelper.NAME, metadata.getString("filename", metadata.getString("name", "fichier")))
+                        .put(PunishmentAttachmentHelper.CONTENT_TYPE, metadata.getString("content-type"))
+                        .put(PunishmentAttachmentHelper.SIZE, stats.result().getSizeInBytes());
+                // Trace du dépôt : seul un fichier déposé ici (par cet utilisateur) pourra être joint à une punition.
+                PunishmentAttachmentDeposits.register(file.copy().put(Field._ID, fileId).put(PunishmentAttachmentDeposits.USER_ID, user.getUserId()))
+                        .onSuccess(registered -> renderJson(request, file))
+                        .onFailure(error -> {
+                            storage.removeFile(fileId, removed -> { });
+                            log.error("[Incidents@PunishmentController::uploadAttachment] Failed to register deposit: " + error.getMessage());
+                            renderError(request);
+                        });
+            });
+        }));
     }
 
     @Get("/punishments/:id/attachments/:fileId")

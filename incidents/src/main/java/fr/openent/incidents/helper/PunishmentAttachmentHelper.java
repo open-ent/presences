@@ -8,6 +8,7 @@ import org.entcore.common.user.UserInfos;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -70,6 +71,50 @@ public final class PunishmentAttachmentHelper {
             }
         }
         return null;
+    }
+
+    /**
+     * Vérifie, contre les dépôts réellement faits, les fichiers déclarés par le client. Message (français) si refus, null sinon.
+     * Règles : chaque identifiant doit être un dépôt connu du module ; un fichier NOUVEAU (absent de {@code alreadyAttached},
+     * les fichiers déjà joints à la punition modifiée) doit avoir été déposé par l'utilisateur lui-même ; la taille réelle
+     * enregistrée au dépôt ne doit pas dépasser le maximum.
+     * Exemple : id inconnu -> refusé ; fichier déposé par un autre enseignant et pas encore joint -> refusé ; fichier déjà
+     * joint à la punition que la vie scolaire modifie -> accepté.
+     */
+    public static String depositsError(JsonArray declared, Map<String, JsonObject> deposits, Set<String> alreadyAttached, String userId) {
+        if (declared == null) return null;
+        for (Object item : declared) {
+            JsonObject file = (JsonObject) item;
+            String id = file.getString(Field.ID);
+            JsonObject deposit = deposits.get(id);
+            if (deposit == null) return "Le fichier « " + file.getString(NAME) + " » n'a pas été déposé : ajoutez-le à nouveau.";
+            boolean isNew = alreadyAttached == null || !alreadyAttached.contains(id);
+            if (isNew && (userId == null || !userId.equals(deposit.getString("user_id")))) {
+                return "Le fichier « " + file.getString(NAME) + " » a été déposé par une autre personne.";
+            }
+            Object size = deposit.getValue(SIZE);
+            if (size instanceof Number && ((Number) size).longValue() > MAX_SIZE) {
+                return "Le fichier « " + deposit.getString(NAME) + " » dépasse la taille maximale de " + (MAX_SIZE / (1024 * 1024)) + " Mo.";
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Description des fichiers telle qu'enregistrée au dépôt (nom, type, taille réelle), à la place de ce que le client déclare.
+     * Exemple : le client déclare size=1 pour un fichier de 9 Mo -> la liste renvoyée porte la taille réelle de 9 Mo.
+     */
+    public static JsonArray fromDeposits(JsonArray declared, Map<String, JsonObject> deposits) {
+        JsonArray result = new JsonArray();
+        for (Object item : declared) {
+            JsonObject deposit = deposits.get(((JsonObject) item).getString(Field.ID));
+            result.add(new JsonObject()
+                    .put(Field.ID, deposit.getString(Field._ID))
+                    .put(NAME, deposit.getString(NAME))
+                    .put(CONTENT_TYPE, deposit.getString(CONTENT_TYPE))
+                    .put(SIZE, deposit.getValue(SIZE)));
+        }
+        return result;
     }
 
     /** Identifiants des fichiers joints d'un champ « fields » de punition (vide si aucun). */

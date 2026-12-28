@@ -81,4 +81,13 @@ public class PunishmentAttachmentCleanerTest {
         }).when(storage).removeFile(anyString(), any());
         assertTrue(cleaner().removeUnreferenced(Collections.singleton("f")).result().isEmpty());
     }
+
+    @Test
+    public void depositTraceIsErasedOnlyForRemovedFiles() {
+        references.put("garde", 1L);
+        java.util.List<String> erased = new java.util.ArrayList<>();
+        new PunishmentAttachmentCleaner(storage, id -> Future.succeededFuture(references.getOrDefault(id, 0L)), erased::add)
+                .removeUnreferenced(Arrays.asList("garde", "orphelin"));
+        assertEquals(Collections.singletonList("orphelin"), erased);
+    }
 }

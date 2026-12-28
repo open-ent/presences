@@ -127,4 +127,56 @@ public class PunishmentAttachmentHelperTest {
         JsonObject project = Whitebox.invokeMethod(helper, "addProject");
         assertTrue(project.containsKey("fields.attachments"));
     }
+
+    private static JsonObject deposit(String id, String userId, long size) {
+        return new JsonObject().put("_id", id).put("user_id", userId).put("name", id + ".pdf")
+                .put("content_type", "application/pdf").put("size", size);
+    }
+
+    private static java.util.Map<String, JsonObject> deposits(JsonObject... all) {
+        java.util.Map<String, JsonObject> map = new java.util.HashMap<>();
+        for (JsonObject d : all) map.put(d.getString("_id"), d);
+        return map;
+    }
+
+    @Test
+    public void unknownFileIdIsRefused() {
+        JsonArray declared = new JsonArray().add(file("autre-module", "x.pdf", 10));
+        assertNotNull(PunishmentAttachmentHelper.depositsError(declared, deposits(), Collections.emptySet(), "u1"));
+    }
+
+    @Test
+    public void fileDepositedByTheUserIsAccepted() {
+        JsonArray declared = new JsonArray().add(file("a", "a.pdf", 10));
+        assertNull(PunishmentAttachmentHelper.depositsError(declared, deposits(deposit("a", "u1", 10)), Collections.emptySet(), "u1"));
+    }
+
+    @Test
+    public void newFileDepositedBySomeoneElseIsRefused() {
+        JsonArray declared = new JsonArray().add(file("a", "a.pdf", 10));
+        assertNotNull(PunishmentAttachmentHelper.depositsError(declared, deposits(deposit("a", "u2", 10)), Collections.emptySet(), "u1"));
+    }
+
+    @Test
+    public void alreadyAttachedFileStaysAcceptedForAnotherEditor() {
+        JsonArray declared = new JsonArray().add(file("a", "a.pdf", 10));
+        assertNull(PunishmentAttachmentHelper.depositsError(declared, deposits(deposit("a", "u2", 10)),
+                Collections.singleton("a"), "u1"));
+    }
+
+    @Test
+    public void realStoredSizeAboveTheLimitIsRefusedEvenIfDeclaredSmall() {
+        JsonArray declared = new JsonArray().add(file("a", "a.pdf", 1));
+        long tooBig = PunishmentAttachmentHelper.MAX_SIZE + 1;
+        assertNotNull(PunishmentAttachmentHelper.depositsError(declared, deposits(deposit("a", "u1", tooBig)), Collections.emptySet(), "u1"));
+    }
+
+    @Test
+    public void declaredSizeIsReplacedByTheRecordedOne() {
+        JsonArray declared = new JsonArray().add(file("a", "pirate.pdf", 1));
+        JsonArray real = PunishmentAttachmentHelper.fromDeposits(declared, deposits(deposit("a", "u1", 9000)));
+        assertEquals(9000L, real.getJsonObject(0).getLong("size").longValue());
+        assertEquals("a.pdf", real.getJsonObject(0).getString("name"));
+        assertEquals("a", real.getJsonObject(0).getString("id"));
+    }
 }

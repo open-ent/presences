@@ -38,6 +38,11 @@ public class DutyCategory extends PunishmentCategory {
         return result;
     }
 
+    /** Fichiers joints déclarés (null si aucun). */
+    public JsonArray attachments() {
+        return attachments;
+    }
+
     /** Message (en français) si les fichiers joints sont refusés, null sinon. Exemple : 4 fichiers -> refusé. */
     public String attachmentsError() {
         return PunishmentAttachmentHelper.error(attachments);
