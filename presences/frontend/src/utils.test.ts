@@ -120,6 +120,12 @@ describe('normalizeReason', () => {
     expect(normalizeReason({ id: 4, label: 'Maladie de l’enfant' }, tr)).toEqual({ id: 4, label: 'Maladie de l’enfant', hidden: false });
     expect(normalizeReason({ id: 5, label: 'Rendez-vous médical.', hidden: false }, tr)).toMatchObject({ label: 'Rendez-vous médical.', hidden: false });
   });
+  it('traduit le libellé de substitution d’un motif confidentiel renvoyé à un enseignant sans droit de gestion', () => {
+    const trMasque = (k: string) => (k === 'presences.reason.confidential.masked' ? 'Motif confidentiel' : k);
+    expect(normalizeReason({ id: 7, label: 'presences.reason.confidential.masked' }, trMasque).label).toBe('Motif confidentiel');
+    // Pour le personnel ayant le droit de gestion, le serveur envoie le vrai libellé : inchangé
+    expect(normalizeReason({ id: 7, label: 'Rendez-vous infirmière' }, trMasque).label).toBe('Rendez-vous infirmière');
+  });
   it('conserve un masquage déjà posé par le serveur', () => {
     expect(normalizeReason({ id: 9, label: 'Ancien', hidden: true }, tr).hidden).toBe(true);
   });

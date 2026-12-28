@@ -1,5 +1,7 @@
 package fr.openent.presences.worker;
 
+import fr.openent.presences.common.helper.ConfidentialLabelPolicy;
+
 import fr.openent.presences.common.export.*;
 import fr.openent.presences.core.constants.*;
 import fr.openent.presences.enums.*;
@@ -71,10 +73,12 @@ public class PresencesExportWorker extends ExportWorker {
         Boolean regularized = params.getBoolean(Field.REGULARIZED);
         Boolean followed = params.getBoolean(Field.FOLLOWED);
         Boolean canSeeAllStudent = params.getBoolean(Field.CANSEEALLSTUDENT);
+        // Libellé des motifs confidentiels : réel seulement si l'initiateur de l'export avait le droit de gestion des motifs
+        ConfidentialLabelPolicy labelPolicy = ConfidentialLabelPolicy.of(params.getBoolean(Field.CAN_SEE_CONFIDENTIAL_LABEL, false), domain, local);
 
         if (ExportType.CSV.type().equals(type)) {
             exportEventService.getCsvData(structureId, startDate, endDate, eventType, reasonIds, noReason, noReasonLateness, userIds, userIdFromClasses,
-                    classes, restrictedClasses, regularized, followed, event ->
+                    classes, restrictedClasses, regularized, followed, labelPolicy, event ->
                             exportEventService.processCsvEvent(domain, local, event)
                                     .onFailure(fail -> {
                                         this.exportLogs.addLog(fail.getMessage());
@@ -84,7 +88,7 @@ public class PresencesExportWorker extends ExportWorker {
 
         } else if (ExportType.PDF.type().equals(type)) {
             exportEventService.getPdfData(canSeeAllStudent, domain, local, structureId, startDate, endDate, eventType, reasonIds,
-                            noReason, noReasonLateness, userIds, userIdFromClasses, regularized, followed)
+                            noReason, noReasonLateness, userIds, userIdFromClasses, regularized, followed, labelPolicy)
                     .compose(v -> exportEventService.processPdfEvent(v))
                     .onSuccess(res -> {
                         ExportFile exportFile = new ExportFile(res.getContent(), "application/pdf; charset=utf-8", res.getName());

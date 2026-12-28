@@ -1,5 +1,6 @@
 package fr.openent.presences.service;
 
+import fr.openent.presences.common.helper.ConfidentialLabelPolicy;
 import fr.wseduc.webutils.Either;
 import io.vertx.core.Handler;
 import io.vertx.core.json.JsonArray;
@@ -35,6 +36,14 @@ public interface RegistryService {
      */
     void getCSV(String month, List<String> groups, List<String> eventTypes,
              String structureId, boolean forgottenNotebook, Handler<Either<String, JsonArray>> handler);
+
+    /** Variante avec règle d'affichage du libellé des motifs confidentiels (la version sans règle les masque). */
+    void getCSV(String month, List<String> groups, List<String> eventTypes,
+                String structureId, boolean forgottenNotebook, ConfidentialLabelPolicy policy, Handler<Either<String, JsonArray>> handler);
+
+    /** Variante avec règle d'affichage du libellé des motifs confidentiels (la version sans règle les masque). */
+    void get(String month, List<String> groups, List<String> eventTypes,
+             String structureId, boolean forgottenNotebook, ConfidentialLabelPolicy policy, Handler<Either<String, JsonArray>> handler);
 
     /**
      * Retrieve register summary enriched with morning/afternoon schedule data, for the board CSV export.

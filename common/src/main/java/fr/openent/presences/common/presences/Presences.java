@@ -57,6 +57,17 @@ public class Presences {
 
     public void getEventsByStudent(Integer eventType, List<String> students, String structure, Boolean justified, List<Integer> reasonsId, Boolean massmailed,
                                    String startDate, String endDate, Boolean noReasons, String recoveryMethod, Boolean regularized, Handler<Either<String, JsonArray>> handler) {
+        getEventsByStudent(eventType, students, structure, justified, reasonsId, massmailed, startDate, endDate, noReasons, recoveryMethod,
+                regularized, false, handler);
+    }
+
+    /**
+     * @param includeConfidential vrai : garde les absences à motif confidentiel (usage du personnel, ex. statistiques) ;
+     *                            faux ou nul : elles sont écartées (bulletin, publipostage, famille).
+     */
+    public void getEventsByStudent(Integer eventType, List<String> students, String structure, Boolean justified, List<Integer> reasonsId, Boolean massmailed,
+                                   String startDate, String endDate, Boolean noReasons, String recoveryMethod, Boolean regularized,
+                                   Boolean includeConfidential, Handler<Either<String, JsonArray>> handler) {
         JsonObject action = new JsonObject()
                 .put("eventType", eventType)
                 .put("justified", justified)
@@ -69,6 +80,7 @@ public class Presences {
                 .put("noReasons", noReasons)
                 .put("recoveryMethod", recoveryMethod)
                 .put("regularized", regularized)
+                .put("includeConfidential", Boolean.TRUE.equals(includeConfidential))
                 .put("action", "get-events-by-student");
         eb.request(address, action, MessageResponseHandler.messageJsonArrayHandler(handler));
     }
@@ -134,9 +146,18 @@ public class Presences {
      * @param handler       handler data
      */
     public void getReasons(String structure, ReasonType reasonType, Handler<Either<String, JsonArray>> handler) {
+        getReasons(structure, reasonType, false, handler);
+    }
+
+    /**
+     * @param canSeeConfidentialLabel vrai : le libellé réel des motifs confidentiels est renvoyé (appelant ayant le droit
+     *                                de gestion des motifs) ; faux : il est remplacé par la clé « Motif confidentiel ».
+     */
+    public void getReasons(String structure, ReasonType reasonType, boolean canSeeConfidentialLabel, Handler<Either<String, JsonArray>> handler) {
         JsonObject action = new JsonObject()
                 .put(Field.STRUCTURE, structure)
                 .put(Field.REASONTYPE, reasonType.getValue())
+                .put(Field.CAN_SEE_CONFIDENTIAL_LABEL, canSeeConfidentialLabel)
                 .put(Field.ACTION, "get-reasons");
         eb.request(address, action, MessageResponseHandler.messageJsonArrayHandler(handler));
     }

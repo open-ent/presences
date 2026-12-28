@@ -1,5 +1,10 @@
 package fr.openent.presences.controller;
 
+import fr.openent.presences.common.helper.ConfidentialLabelPolicy;
+import fr.openent.presences.common.helper.WorkflowHelper;
+import org.entcore.common.user.UserInfos;
+import fr.wseduc.webutils.http.Renders;
+import fr.wseduc.webutils.I18n;
 import fr.openent.presences.Presences;
 import fr.openent.presences.constants.Actions;
 import fr.openent.presences.export.CollectiveAbsencesCSVExport;
@@ -46,14 +51,15 @@ public class CollectiveAbsenceController extends ControllerHelper {
         Integer page = request.getParam("page") != null ? Integer.parseInt(request.getParam("page")) : null;
         List<String> audienceNames = request.params().getAll("audienceName");
 
-        collectiveService.getCollectives(structureId, startAt, endAt, reasonId, regularized, audienceNames, page, result -> {
+        UserUtils.getUserInfos(eb, request, user -> collectiveService.getCollectives(structureId, startAt, endAt, reasonId, regularized, audienceNames, page,
+                labelPolicy(request, user), result -> {
             if (result.failed()) {
                 log.error("[Presences@CollectiveAbsenceController::getCollectives] failed to get collectives", result.cause());
                 renderError(request);
             } else {
                 renderJson(request, result.result());
             }
-        });
+        }));
     }
 
     @Get("/structures/:structureId/absences/collectives/:id")
@@ -214,7 +220,7 @@ public class CollectiveAbsenceController extends ControllerHelper {
         String startDate = request.getParam("startDate");
         String endDate = request.getParam("endDate");
 
-        collectiveService.getCSV(structureId, startDate, endDate, result -> {
+        UserUtils.getUserInfos(eb, request, user -> collectiveService.getCSV(structureId, startDate, endDate, labelPolicy(request, user), result -> {
 
             if (result.failed()) {
                 log.error("[CollectiveAbsenceController@exportCollectiveAbsences] Failed to export " +
@@ -226,6 +232,11 @@ public class CollectiveAbsenceController extends ControllerHelper {
             CollectiveAbsencesCSVExport cce = new CollectiveAbsencesCSVExport(result.result());
             cce.setRequest(request);
             cce.export();
-        });
+        }));
+    }
+
+    /** Libellé réel des motifs confidentiels seulement pour qui a le droit de gestion des motifs. */
+    private static ConfidentialLabelPolicy labelPolicy(HttpServerRequest request, UserInfos user) {
+        return ConfidentialLabelPolicy.of(WorkflowHelper.hasRight(user, "presences.manage"), Renders.getHost(request), I18n.acceptLanguage(request));
     }
 }

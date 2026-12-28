@@ -1,6 +1,11 @@
 package fr.openent.presences.controller;
 
+import fr.openent.presences.common.helper.ConfidentialLabelPolicy;
+import fr.openent.presences.common.helper.WorkflowHelper;
 import fr.openent.presences.constants.Actions;
+import fr.openent.presences.enums.WorkflowActions;
+import fr.wseduc.webutils.I18n;
+import org.entcore.common.user.UserUtils;
 import fr.openent.presences.core.constants.*;
 import fr.openent.presences.enums.ReasonType;
 import fr.openent.presences.security.*;
@@ -41,9 +46,14 @@ public class ReasonController extends ControllerHelper {
             badRequest(request);
             return;
         }
-        reasonService.get(structureId, reasonTypeId)
-                .onSuccess(res -> renderJson(request, res))
-                .onFailure(error -> renderError(request));
+        // Libellé d'un motif confidentiel : montré seulement au droit de gestion des motifs (vie scolaire, direction)
+        UserUtils.getUserInfos(eb, request, user -> {
+            ConfidentialLabelPolicy policy = ConfidentialLabelPolicy.of(
+                    WorkflowHelper.hasRight(user, WorkflowActions.MANAGE.toString()), Renders.getHost(request), I18n.acceptLanguage(request));
+            reasonService.get(structureId, reasonTypeId, policy)
+                    .onSuccess(res -> renderJson(request, res))
+                    .onFailure(error -> renderError(request));
+        });
     }
 
     @Post("/reason")

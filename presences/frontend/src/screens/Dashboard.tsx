@@ -5,6 +5,8 @@ import { useTranslation } from 'react-i18next';
 
 import { api } from '../api';
 import { ouiNon, seuil, visibleByLabel } from '../utils';
+import { buildReasonInput, buildReasonUpdate, isReasonEditable } from '../reasons';
+import type { Reason } from '../api';
 import { Tabs } from '../components/Tabs';
 import { QueryErrors } from '../components/QueryErrors';
 import { useStructure } from '../structure';
@@ -29,20 +31,25 @@ export function Dashboard() {
   // Création / suppression de motifs d'absence
   const [reasonLabel, setReasonLabel] = useState('');
   const [reasonProving, setReasonProving] = useState(true);
+  const [reasonConfidential, setReasonConfidential] = useState(false);
   const [reasonError, setReasonError] = useState('');
   const invalidateReasons = () => qc.invalidateQueries({ queryKey: ['pres', 'reasons', structureId] });
   const createReasonMut = useMutation({
     mutationFn: () =>
-      api.createReason({
-        structureId,
-        label: reasonLabel.trim(),
-        absenceCompliance: false,
-        proving: reasonProving,
-        excludeAlertRegularised: false,
-        excludeAlertNoRegularised: false,
-      }),
-    onSuccess: () => { setReasonLabel(''); setReasonError(''); invalidateReasons(); },
+      api.createReason(buildReasonInput(structureId, reasonLabel, reasonProving, reasonConfidential)),
+    onSuccess: () => { setReasonLabel(''); setReasonConfidential(false); setReasonError(''); invalidateReasons(); },
     onError: () => setReasonError(t('presences.reason.error', { defaultValue: "La création du motif a échoué." })),
+  });
+  // Modification d'un motif existant (libellé, justificatif, confidentialité)
+  const [editing, setEditing] = useState<Reason | null>(null);
+  const [editLabel, setEditLabel] = useState('');
+  const [editProving, setEditProving] = useState(false);
+  const [editConfidential, setEditConfidential] = useState(false);
+  const startEdit = (r: Reason) => { setEditing(r); setEditLabel(r.label); setEditProving(!!r.proving); setEditConfidential(!!r.confidential); setReasonError(''); };
+  const updateReasonMut = useMutation({
+    mutationFn: () => api.updateReason(buildReasonUpdate(structureId, editing!, { label: editLabel, proving: editProving, confidential: editConfidential })),
+    onSuccess: () => { setEditing(null); setReasonError(''); invalidateReasons(); },
+    onError: () => setReasonError(t('presences.reason.update.error', { defaultValue: "La modification du motif a échoué." })),
   });
   const deleteReasonMut = useMutation({ mutationFn: (id: number) => api.deleteReason(id), onSuccess: invalidateReasons });
   const onAddReason = (e: FormEvent) => {
@@ -135,24 +142,66 @@ export function Dashboard() {
               <input id="reason-proving" type="checkbox" className="form-check-input" checked={reasonProving} onChange={(e) => setReasonProving(e.target.checked)} />
               <label htmlFor="reason-proving" className="form-check-label">{t('presences.reason.proving', { defaultValue: 'Justificatif requis' })}</label>
             </div>
+            <div className="form-check d-flex align-items-center gap-4" style={{ paddingBottom: 8 }}>
+              <input id="reason-confidential" type="checkbox" className="form-check-input" aria-describedby="reason-confidential-help" checked={reasonConfidential} onChange={(e) => setReasonConfidential(e.target.checked)} />
+              <label htmlFor="reason-confidential" className="form-check-label">{t('presences.reason.confidential', { defaultValue: 'Confidentiel' })}</label>
+            </div>
             <button type="submit" className="btn btn-primary" disabled={createReasonMut.isPending}>{t('presences.reason.add', { defaultValue: 'Ajouter' })}</button>
           </form>
+          <p id="reason-confidential-help" className="text-muted mb-8" style={{ fontSize: 13 }}>
+            {t('presences.reason.confidential.help', { defaultValue: "Une absence saisie avec un motif confidentiel reste visible du personnel (registre d'appel, liste des absences) mais n'est ni affichée aux élèves et aux parents, ni comptée dans le bulletin et les récapitulatifs. Exemple : « Rendez-vous chez l'infirmière scolaire »." })}
+          </p>
           {reasonError && <div className="alert alert-warning" role="alert">{reasonError}</div>}
           {reasonsQuery.isLoading && <p>{t('presences.loading', { defaultValue: 'Chargement…' })}</p>}
           {!reasonsQuery.isLoading && !reasonsQuery.isError && reasons.length === 0 && <p className="text-muted">{t('presences.reasons.empty', { defaultValue: 'Aucun motif.' })}</p>}
           {reasons.length > 0 && (
             <ul className="list-unstyled mb-0">
               {reasons.map((r) => (
-                <li key={r.id} className="d-flex justify-content-between align-items-center py-4 border-bottom">
-                  <span>{r.label}</span>
-                  <button
-                    type="button"
-                    className="btn btn-link p-0 text-danger"
-                    onClick={() => { if (window.confirm(t('presences.reason.delete.confirm', { defaultValue: 'Supprimer ce motif ?' }))) deleteReasonMut.mutate(r.id); }}
-                  >
-                    {t('presences.delete', { defaultValue: 'Supprimer' })}
-                  </button>
+                editing?.id === r.id ? (
+                <li key={r.id} className="py-8 border-bottom" data-reason-edit={r.id}>
+                  <form className="d-flex gap-8 align-items-end flex-wrap" onSubmit={(e) => { e.preventDefault(); if (editLabel.trim()) updateReasonMut.mutate(); }}>
+                    <div className="flex-grow-1">
+                      <label htmlFor="reason-edit-label" className="form-label">{t('presences.reason.edit.label', { defaultValue: 'Libellé du motif' })}</label>
+                      <input id="reason-edit-label" className="form-control" value={editLabel} onChange={(e) => setEditLabel(e.target.value)} />
+                    </div>
+                    <div className="form-check d-flex align-items-center gap-4" style={{ paddingBottom: 8 }}>
+                      <input id="reason-edit-proving" type="checkbox" className="form-check-input" checked={editProving} onChange={(e) => setEditProving(e.target.checked)} />
+                      <label htmlFor="reason-edit-proving" className="form-check-label">{t('presences.reason.proving', { defaultValue: 'Justificatif requis' })}</label>
+                    </div>
+                    <div className="form-check d-flex align-items-center gap-4" style={{ paddingBottom: 8 }}>
+                      <input id="reason-edit-confidential" type="checkbox" className="form-check-input" aria-describedby="reason-edit-confidential-help" checked={editConfidential} onChange={(e) => setEditConfidential(e.target.checked)} />
+                      <label htmlFor="reason-edit-confidential" className="form-check-label">{t('presences.reason.confidential', { defaultValue: 'Confidentiel' })}</label>
+                    </div>
+                    <button type="submit" className="btn btn-primary" disabled={updateReasonMut.isPending || !editLabel.trim()}>{t('presences.reason.save', { defaultValue: 'Enregistrer' })}</button>
+                    <button type="button" className="btn btn-link" onClick={() => setEditing(null)}>{t('presences.reason.cancel', { defaultValue: 'Annuler' })}</button>
+                  </form>
+                  <p id="reason-edit-confidential-help" className="text-muted mt-8 mb-0" style={{ fontSize: 13 }}>
+                    {t('presences.reason.confidential.help', { defaultValue: "Une absence saisie avec un motif confidentiel reste visible du personnel (registre d'appel, liste des absences) mais n'est ni affichée aux élèves et aux parents, ni comptée dans le bulletin et les récapitulatifs. Exemple : « Rendez-vous chez l'infirmière scolaire »." })}{' '}
+                    <strong data-reason-confidential-warning>{t('presences.reason.confidential.warning', { defaultValue: "Attention : rendre confidentiel un motif déjà utilisé masque d'un coup aux familles toutes les anciennes absences saisies avec ce motif." })}</strong>
+                  </p>
                 </li>
+                ) : (
+                <li key={r.id} className="d-flex justify-content-between align-items-center py-4 border-bottom">
+                  <span>
+                    {r.label}
+                    {r.confidential && <span className="badge bg-secondary" style={{ marginLeft: 8 }} data-reason-confidential={r.id}>{t('presences.reason.confidential', { defaultValue: 'Confidentiel' })}</span>}
+                  </span>
+                  <span>
+                    {isReasonEditable(r, structureId) && (
+                      <button type="button" className="btn btn-link p-0 me-8" style={{ marginRight: 12 }} data-reason-edit-button={r.id} onClick={() => startEdit(r)}>
+                        {t('presences.reason.edit', { defaultValue: 'Modifier' })}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="btn btn-link p-0 text-danger"
+                      onClick={() => { if (window.confirm(t('presences.reason.delete.confirm', { defaultValue: 'Supprimer ce motif ?' }))) deleteReasonMut.mutate(r.id); }}
+                    >
+                      {t('presences.delete', { defaultValue: 'Supprimer' })}
+                    </button>
+                  </span>
+                </li>
+                )
               ))}
             </ul>
           )}

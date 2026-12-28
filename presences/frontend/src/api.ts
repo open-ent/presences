@@ -15,6 +15,11 @@ export interface Reason {
   proving?: boolean;
   default?: boolean;
   hidden?: boolean;
+  /** Absence non publiée aux élèves et aux parents, ni comptée dans le bulletin (ex. « Rendez-vous infirmière »). */
+  confidential?: boolean;
+  absence_compliance?: boolean;
+  /** Types d'alerte ignorés pour ce motif : REGULARIZED, UNREGULARIZED, LATENESS. */
+  reason_alert_rules?: string[];
   /** 1 absence, 2 retard. */
   reason_type_id?: number;
 }
@@ -68,6 +73,8 @@ export interface ReasonInput {
   proving: boolean;
   excludeAlertRegularised: boolean;
   excludeAlertNoRegularised: boolean;
+  /** Absence confidentielle ; facultatif côté serveur (faux par défaut). */
+  confidential?: boolean;
 }
 
 function xsrfHeader(): Record<string, string> {
@@ -108,6 +115,19 @@ export const getSettings = async (structureId: string): Promise<Settings> =>
 export const createReason = async (input: ReasonInput): Promise<{ id: number }> =>
   json<{ id: number }>(
     await fetch(`/presences/reason`, { ...base, method: 'POST', headers: mutHeaders(), body: JSON.stringify(input) }),
+  );
+
+/** Corps de PUT /presences/reason (cf. jsonschema/reasonUpdate.json, tous requis sauf confidential). */
+export interface ReasonUpdateInput extends ReasonInput {
+  id: number;
+  hidden: boolean;
+  excludeAlertLateness: boolean;
+}
+
+/** Modifie un motif existant (PUT /presences/reason). */
+export const updateReason = async (input: ReasonUpdateInput): Promise<{ id: number }> =>
+  json<{ id: number }>(
+    await fetch(`/presences/reason`, { ...base, method: 'PUT', headers: mutHeaders(), body: JSON.stringify(input) }),
   );
 
 /** Supprime un motif d'absence (DELETE /presences/reason?id=). */
@@ -957,7 +977,7 @@ export const api = {
   getMultipleSlotPreference, setMultipleSlotPreference,
   createLateness, updateLateness, getStudentNotebookCount, resetStudentNotebookCount, createForgottenNotebook,
   getReasons, getActions, getDisciplines, getSettings,
-  createReason, deleteReason,
+  createReason, updateReason, deleteReason,
   createAction, deleteAction,
   createDiscipline, deleteDiscipline,
   searchStudents, getStudentAbsences, createAbsence,

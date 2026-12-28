@@ -1,5 +1,6 @@
 package fr.openent.presences.service;
 
+import fr.openent.presences.common.helper.ConfidentialLabelPolicy;
 import fr.wseduc.webutils.Either;
 import io.vertx.core.AsyncResult;
 import io.vertx.core.Future;
@@ -41,6 +42,11 @@ public interface EventService {
              List<String> eventType, List<String> listReasonIds, Boolean noAbsenceReason, Boolean noLatenessReason, List<String> userId, List<String> restrictedClasses,
              Boolean regularized, Boolean followed, Integer page, Handler<AsyncResult<JsonArray>> handler);
 
+    /** Variante avec règle d'affichage du libellé des motifs confidentiels ; la version sans règle les masque. */
+    void get(String structureId, String startDate, String endDate, String startTime, String endTime,
+             List<String> eventType, List<String> listReasonIds, Boolean noAbsenceReason, Boolean noLatenessReason, List<String> userId, List<String> restrictedClasses,
+             Boolean regularized, Boolean followed, Integer page, ConfidentialLabelPolicy policy, Handler<AsyncResult<JsonArray>> handler);
+
     Future<JsonArray> getEventsBetweenDates(String startDate, String endDate, List<String> users, List<Integer> eventType,
                                             String structureId);
 
@@ -58,6 +64,10 @@ public interface EventService {
      * @param handler   Function handler returning data
      */
     void get(String startDate, String endDate, List<Number> eventType, List<String> users, Handler<Either<String, JsonArray>> handler);
+
+    /** Variante avec règle d'affichage du libellé des motifs confidentiels ; la version sans règle les masque. */
+    void get(String startDate, String endDate, List<Number> eventType, List<String> users, ConfidentialLabelPolicy policy,
+             Handler<Either<String, JsonArray>> handler);
 
     /**
      * Get events page number
@@ -205,6 +215,22 @@ public interface EventService {
                             List<Integer> reasonsId, Boolean massmailed, Boolean compliance, String startDate, String endDate,
                             boolean noReasons, Boolean noReasonsLateness, String recoveryMethodUsed, String limit, String offset,
                             Boolean regularized, Boolean followed, Handler<Either<String, JsonArray>> handler);
+
+    /**
+     * Variante du personnel : {@code includeConfidential = true} conserve les absences à motif confidentiel, qui sont
+     * sinon toujours écartées (famille, bulletin, publipostage). Ex. : l'export du personnel les garde.
+     */
+    void getEventsByStudent(Boolean canSeeAllStudent, Integer eventType, List<String> students, String structure,
+                            List<Integer> reasonsId, Boolean massmailed, Boolean compliance, String startDate, String endDate,
+                            boolean noReasons, Boolean noReasonsLateness, String recoveryMethodUsed, String limit, String offset,
+                            Boolean regularized, Boolean followed, boolean includeConfidential,
+                            Handler<Either<String, JsonArray>> handler);
+
+    /** Variante du personnel sous forme de Future, voir la variante avec gestionnaire. */
+    Future<JsonArray> getEventsByStudent(Boolean canSeeAllStudent, Integer eventType, List<String> students, String structure,
+                                         List<Integer> reasonsId, Boolean massmailed, Boolean compliance, String startDate, String endDate,
+                                         boolean noReasons, boolean noReasonsLateness, String recoveryMethodUsed, String limit, String offset,
+                                         Boolean regularized, Boolean followed, boolean includeConfidential);
 
     void getEventsByStudent(Integer eventType, List<String> students, String structure, List<Integer> reasonsId,
                             Boolean massmailed, String startDate, String endDate, boolean noReasons, String recoveryMethodUsed,

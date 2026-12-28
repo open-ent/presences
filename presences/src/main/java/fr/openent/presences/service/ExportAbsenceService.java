@@ -1,5 +1,6 @@
 package fr.openent.presences.service;
 
+import fr.openent.presences.common.helper.ConfidentialLabelPolicy;
 import io.vertx.core.Future;
 import io.vertx.core.json.JsonObject;
 import org.entcore.common.pdf.Pdf;
@@ -31,6 +32,12 @@ public interface ExportAbsenceService {
                             String startAt, String endAt, Boolean regularized, Boolean noReason,
                             Boolean followed, Boolean halfBoarder, Boolean internal);
 
+    /** Variante avec politique d'affichage du libellé des motifs confidentiels. */
+    Future<Pdf> generatePdf(String domain, String local, String structureId, String teacherId,
+                            List<String> audienceIds, List<String> studentIds, List<Integer> reasonIds,
+                            String startAt, String endAt, Boolean regularized, Boolean noReason,
+                            Boolean followed, Boolean halfBoarder, Boolean internal, ConfidentialLabelPolicy labelPolicy);
+
 
     /**
      * @param domain      domain request sent
@@ -48,8 +55,17 @@ public interface ExportAbsenceService {
      * @param internal    filter on internal students (or not)
      * @return JsonObject containing JsonArray ABSENCE with absences to export
      */
+    default Future<JsonObject> getAbsencesData(String domain, String local, String structureId, String teacherId,
+                                       List<String> audienceIds, List<String> studentIds, List<Integer> reasonIds,
+                                       String startAt, String endAt, Boolean regularized, Boolean noReason,
+                                       Boolean followed, Boolean halfBoarder, Boolean internal) {
+        return getAbsencesData(domain, local, structureId, teacherId, audienceIds, studentIds, reasonIds, startAt, endAt,
+                regularized, noReason, followed, halfBoarder, internal, ConfidentialLabelPolicy.hidden());
+    }
+
+    /** Variante avec politique d'affichage du libellé des motifs confidentiels. */
     Future<JsonObject> getAbsencesData(String domain, String local, String structureId, String teacherId,
                                        List<String> audienceIds, List<String> studentIds, List<Integer> reasonIds,
                                        String startAt, String endAt, Boolean regularized, Boolean noReason,
-                                       Boolean followed, Boolean halfBoarder, Boolean internal);
+                                       Boolean followed, Boolean halfBoarder, Boolean internal, ConfidentialLabelPolicy labelPolicy);
 }

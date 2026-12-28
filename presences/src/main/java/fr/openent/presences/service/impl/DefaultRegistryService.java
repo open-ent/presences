@@ -1,5 +1,7 @@
 package fr.openent.presences.service.impl;
 
+import fr.openent.presences.common.helper.ConfidentialLabelPolicy;
+
 import fr.openent.presences.Presences;
 import fr.openent.presences.common.helper.DateHelper;
 import fr.openent.presences.common.helper.FutureHelper;
@@ -47,10 +49,17 @@ public class DefaultRegistryService implements RegistryService {
     @Override
     public void get(String month, List<String> groups, List<String> eventTypes,
                     String structureId, boolean forgottenBooleanFilter, Handler<Either<String, JsonArray>> handler) {
-        getStudents(month, groups, eventTypes, structureId, forgottenBooleanFilter, handler);
+        getStudents(month, groups, eventTypes, structureId, forgottenBooleanFilter, ConfidentialLabelPolicy.hidden(), handler);
     }
 
-    private void getStudents(String month, List<String> groups, List<String> eventTypes, String structureId, boolean forgottenBooleanFilter, Handler<Either<String, JsonArray>> handler) {
+    @Override
+    public void get(String month, List<String> groups, List<String> eventTypes,
+                    String structureId, boolean forgottenBooleanFilter, ConfidentialLabelPolicy policy, Handler<Either<String, JsonArray>> handler) {
+        getStudents(month, groups, eventTypes, structureId, forgottenBooleanFilter, policy, handler);
+    }
+
+    private void getStudents(String month, List<String> groups, List<String> eventTypes, String structureId, boolean forgottenBooleanFilter,
+                             ConfidentialLabelPolicy policy, Handler<Either<String, JsonArray>> handler) {
         String startDate;
         String endDate;
         Date monthDate;
@@ -96,7 +105,7 @@ public class DefaultRegistryService implements RegistryService {
                         }
                         JsonArray studentsForgottenNotebook = resultNotebook.right().getValue();
                         JsonArray finalUserList = formatUsers(users, days, studentsForgottenNotebook, forgottenBooleanFilter);
-                        processEvents(startDate, endDate, users, eventTypes, eventsEvent -> {
+                        processEvents(startDate, endDate, users, eventTypes, policy, eventsEvent -> {
                             if (eventsEvent.isLeft()) {
                                 String message = "[Presences@DefaultRegistryService] Failed to retrieve events";
                                 LOGGER.error(message, eventsEvent.left().getValue());
@@ -116,8 +125,14 @@ public class DefaultRegistryService implements RegistryService {
     @Override
     public void getCSV(String month, List<String> groups, List<String> eventTypes,
                        String structureId, boolean forgottenBooleanFilter, Handler<Either<String, JsonArray>> handler) {
+        getCSV(month, groups, eventTypes, structureId, forgottenBooleanFilter, ConfidentialLabelPolicy.hidden(), handler);
+    }
 
-        getStudents(month, groups, eventTypes, structureId, forgottenBooleanFilter, result -> {
+    @Override
+    public void getCSV(String month, List<String> groups, List<String> eventTypes,
+                       String structureId, boolean forgottenBooleanFilter, ConfidentialLabelPolicy policy, Handler<Either<String, JsonArray>> handler) {
+
+        getStudents(month, groups, eventTypes, structureId, forgottenBooleanFilter, policy, result -> {
 
             if (result.isLeft()) {
                 handler.handle(new Either.Left<>("[Presences@DefaultRegistry::getCSV] Failed to export Registry"));
@@ -235,7 +250,8 @@ public class DefaultRegistryService implements RegistryService {
      * @param eventTypes Event type list. Define the event types search.
      * @param handler    Function handler returning data.
      */
-    private void processEvents(String startDate, String endDate, JsonArray users, List<String> eventTypes, Handler<Either<String, JsonArray>> handler) {
+    private void processEvents(String startDate, String endDate, JsonArray users, List<String> eventTypes, ConfidentialLabelPolicy policy,
+                               Handler<Either<String, JsonArray>> handler) {
         //TODO: Don't forget to retrieve schoolbook after its implementation
         boolean needsIncident = eventTypes.contains(Events.INCIDENT.toString());
         boolean needsEvents = eventTypes.contains(Events.ABSENCE.toString()) || eventTypes.contains(Events.LATENESS.toString()) || eventTypes.contains(Events.DEPARTURE.toString());
@@ -256,7 +272,7 @@ public class DefaultRegistryService implements RegistryService {
 
         if (needsEvents) {
             futures.add(eventsPromise.future());
-            eventService.get(startDate, endDate, types, userIds, FutureHelper.handlerEitherPromise(eventsPromise));
+            eventService.get(startDate, endDate, types, userIds, policy, FutureHelper.handlerEitherPromise(eventsPromise));
         }
 
         if (futures.isEmpty()) {
@@ -423,7 +439,7 @@ public class DefaultRegistryService implements RegistryService {
     @Override
     public void getForExport(String month, List<String> groups, String structureId,
                              Handler<Either<String, JsonArray>> handler) {
-        getStudents(month, groups, Collections.singletonList(Events.ABSENCE.toString()), structureId, false, studentsResult -> {
+        getStudents(month, groups, Collections.singletonList(Events.ABSENCE.toString()), structureId, false, ConfidentialLabelPolicy.hidden(), studentsResult -> {
             if (studentsResult.isLeft()) {
                 handler.handle(studentsResult);
                 return;

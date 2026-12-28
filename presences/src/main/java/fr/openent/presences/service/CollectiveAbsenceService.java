@@ -1,5 +1,6 @@
 package fr.openent.presences.service;
 
+import fr.openent.presences.common.helper.ConfidentialLabelPolicy;
 import io.vertx.core.AsyncResult;
 import io.vertx.core.Handler;
 import io.vertx.core.json.JsonArray;
@@ -20,6 +21,10 @@ public interface CollectiveAbsenceService {
      */
     void getCollectives(String structureId, String startDate, String endDate, Long reasonId, Boolean regularized,
                         List<String> audienceNames, Integer page, Handler<AsyncResult<JsonObject>> handler);
+
+    /** Variante avec politique d'affichage du libellé des motifs confidentiels (défaut : masqué). */
+    void getCollectives(String structureId, String startDate, String endDate, Long reasonId, Boolean regularized,
+                        List<String> audienceNames, Integer page, ConfidentialLabelPolicy labelPolicy, Handler<AsyncResult<JsonObject>> handler);
 
     void get(String structureId, Long collectiveId, Handler<AsyncResult<JsonObject>> handler);
 
@@ -79,4 +84,7 @@ public interface CollectiveAbsenceService {
      * @param handler       Function handler returning data. Returns a JsonArray
      */
     void getCSV(String structureId, String startDate, String endDate, Handler<AsyncResult<JsonArray>> handler);
+
+    /** Variante avec politique d'affichage du libellé des motifs confidentiels. */
+    void getCSV(String structureId, String startDate, String endDate, ConfidentialLabelPolicy labelPolicy, Handler<AsyncResult<JsonArray>> handler);
 }

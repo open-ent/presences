@@ -1,5 +1,7 @@
 package fr.openent.presences.controller;
 
+import fr.openent.presences.common.helper.ConfidentialLabelPolicy;
+import fr.openent.presences.common.helper.WorkflowHelper;
 import fr.openent.presences.common.security.UserInStructure;
 import fr.openent.presences.constants.Actions;
 import fr.openent.presences.core.constants.Field;
@@ -328,7 +330,8 @@ public class AbsenceController extends ControllerHelper {
             String domain = Renders.getHost(request);
             String local = I18n.acceptLanguage(request);
             exportAbsencesPdf.generatePdf(domain, local, structure, teacherId, classes, students, reasons, start, end,
-                            (regularized != null ? regularized : justified), noReason, followed, halfBoarder, internal)
+                            (regularized != null ? regularized : justified), noReason, followed, halfBoarder, internal,
+                            ConfidentialLabelPolicy.of(WorkflowHelper.hasRight(user, "presences.manage"), domain, local))
                     .onSuccess(pdf -> request.response()
                             .putHeader("Content-type", "application/pdf; charset=utf-8")
                             .putHeader("Content-Disposition", "attachment; filename=" + pdf.getName())
@@ -376,7 +379,8 @@ public class AbsenceController extends ControllerHelper {
             String local = I18n.acceptLanguage(request);
 
             exportAbsencesPdf.getAbsencesData(domain, local, structure, teacherId, classes, students, reasons, start, end,
-                            (regularized != null ? regularized : justified), noReason, followed, halfBoarder, internal)
+                            (regularized != null ? regularized : justified), noReason, followed, halfBoarder, internal,
+                            ConfidentialLabelPolicy.of(WorkflowHelper.hasRight(user, "presences.manage"), domain, local))
                     .onSuccess(absences -> {
                         AbsencesCSVExport ace =
                                 new AbsencesCSVExport(absences.getJsonArray(EventTypeEnum.ABSENCE.name(), new JsonArray()).getList(), request);

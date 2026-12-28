@@ -1,6 +1,7 @@
 package fr.openent.presences.service.impl;
 
 
+import fr.openent.presences.common.helper.ConfidentialLabelPolicy;
 import fr.openent.presences.common.helper.DateHelper;
 import fr.openent.presences.common.viescolaire.Viescolaire;
 import fr.openent.presences.core.constants.Field;
@@ -142,7 +143,7 @@ public class DefaultArchiveService extends DBService implements ArchiveService {
         String structure = exportProcess.getJsonObject(Field.STRUCTURE).getString(Field.ID);
 
         Future<JsonObject> schoolYearFuture = Viescolaire.getInstance().getSchoolYear(structure);
-        Future<JsonArray> reasonFuture = this.reasonService.fetchAbsenceReason(structure);
+        Future<JsonArray> reasonFuture = this.reasonService.fetchAbsenceReason(structure, ConfidentialLabelPolicy.visible());
 
         CompositeFuture.all(schoolYearFuture, reasonFuture)
                 .onSuccess(unused -> {
@@ -250,7 +251,7 @@ public class DefaultArchiveService extends DBService implements ArchiveService {
         String start = splittedDateSchoolYear.getString(Field.START_DATE);
         String end = splittedDateSchoolYear.getString(Field.END_DATE);
         exportEventService.getCsvData(structure.getString(Field.ID), start, end, eventType, reasonIds, true, true, new ArrayList<>(),
-                new JsonArray(), null, null, null)
+                new JsonArray(), null, null, null, ConfidentialLabelPolicy.visible()) // archivage d'administration : libellé réel conservé
                 .compose(events -> writeCSV(events, start, end, exportProcess, domain, locale))
                 .onSuccess(res -> promise.complete(exportProcess))
                 .onFailure(err -> {

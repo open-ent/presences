@@ -1,5 +1,7 @@
 package fr.openent.presences.helper;
 
+import fr.openent.presences.common.helper.ConfidentialLabelPolicy;
+
 import fr.openent.presences.Presences;
 import fr.openent.presences.common.helper.*;
 import fr.openent.presences.common.service.UserService;
@@ -212,13 +214,18 @@ public class EventHelper {
                 .collect(Collectors.toList()));
     }
 
-    @SuppressWarnings("unchecked")
     public void addReasonsToEvents(List<Event> events, List<Integer> reasonIds, Promise<JsonObject> promise) {
+        addReasonsToEvents(events, reasonIds, ConfidentialLabelPolicy.hidden(), promise);
+    }
+
+    /** Le libellé d'un motif confidentiel est masqué selon la règle donnée (voir {@link ConfidentialLabelPolicy}). */
+    @SuppressWarnings("unchecked")
+    public void addReasonsToEvents(List<Event> events, List<Integer> reasonIds, ConfidentialLabelPolicy policy, Promise<JsonObject> promise) {
         if (reasonIds.isEmpty()) {
             promise.complete();
             return;
         }
-        reasonService.getReasons(reasonIds, reasonsResult -> {
+        reasonService.getReasons(reasonIds, policy, reasonsResult -> {
             if (reasonsResult.isRight()) {
                 List<Reason> reasons = ReasonHelper.getReasonListFromJsonArray(
                         new JsonArray(((List<JsonObject>) reasonsResult.right().getValue().getList()).stream()

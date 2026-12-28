@@ -4,6 +4,7 @@ import fr.openent.presences.common.helper.EventsHelper;
 import fr.openent.presences.common.helper.FutureHelper;
 import fr.openent.presences.common.viescolaire.Viescolaire;
 import fr.openent.presences.core.constants.Field;
+import fr.openent.presences.helper.ConfidentialReasonHelper;
 import fr.openent.presences.model.Settings;
 import fr.openent.presences.model.TimeslotModel;
 import fr.openent.presences.service.*;
@@ -206,15 +207,24 @@ public class DefaultEventStudentService implements EventStudentService {
                 promise.fail(message);
                 return;
             }
-            Map<Integer, JsonObject> reasons = new HashMap<>();
-            for (Object o : resultReason.right().getValue()) {
-                JsonObject reason = (JsonObject) o;
-                reasons.put(reason.getInteger(Field.ID), reason);
-            }
-            promise.complete(reasons);
+            promise.complete(reasonsVisibleToFamily(resultReason.right().getValue()));
         });
 
         return promise.future();
+    }
+
+    /**
+     * Motifs connus de la famille, par identifiant. Un motif confidentiel n'y figure pas : ni dans la table de
+     * correspondance des événements, ni dans les identifiants de motifs demandés à la base (une absence à ce motif
+     * n'est donc ni listée ni comptée). Ex. : « Rendez-vous infirmière » (confidentiel) est absent du résultat.
+     */
+    static Map<Integer, JsonObject> reasonsVisibleToFamily(JsonArray reasons) {
+        Map<Integer, JsonObject> visible = new HashMap<>();
+        for (Object o : ConfidentialReasonHelper.withoutConfidential(reasons)) {
+            JsonObject reason = (JsonObject) o;
+            visible.put(reason.getInteger(Field.ID), reason);
+        }
+        return visible;
     }
 
     // check if types are in {{ NO_REASON / UNREGULARIZED / REGULARIZED / LATENESS / DEPARTURE }}
