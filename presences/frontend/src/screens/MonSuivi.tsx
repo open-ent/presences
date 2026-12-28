@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { api, STUDENT_EVENT_TYPES, StudentEvent, StudentEventType } from '../api';
+import { MissedHoursTable } from '../components/MissedHoursTable';
 import { QueryErrors } from '../components/QueryErrors';
 import { StatementForm } from '../components/StatementForm';
 import type { AbsenceToJustify } from '../statements';
@@ -143,6 +144,7 @@ export function MonSuivi() {
           })}
         </div>
       )}
+      {structureId && studentId && <MissedHoursTable structureId={structureId} studentId={studentId} start={start} end={end} />}
       {canDeclare && childId && (
         <StatementForm structureId={statementStructureId} studentId={childId} studentName={child?.displayName ?? ''} justify={justify} onJustifyEnd={() => setJustify(null)} />
       )}
