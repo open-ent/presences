@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   addAudiences, audienceSelection, MonthlyAudience, Reason, absenceSelected, displayCount, exportUrl, graphSeries, indicatorBody, indicatorTypes, initialFilters, mergeMonthly, monthLabel,
-  monthLabels, monthStat, monthlyTableTypes, toggleReason, toggleType, weeklyGrid,
+  monthLabels, monthStat, SectorRow, sectorBody, sectorName, weightedRate, monthlyTableTypes, toggleReason, toggleType, weeklyGrid,
 } from './indicators';
 
 const reasons: Reason[] = [
@@ -128,5 +128,27 @@ describe('audiences', () => {
     expect(audienceSelection({ id: 'g', name: 'Niveau', members: [{ id: 'c1', name: '6A' }, { id: 'c2', name: '6B' }] }).map((x) => x.id)).toEqual(['c1', 'c2']);
     expect(audienceSelection({ id: 'c1', name: '6A' })).toEqual([{ id: 'c1', name: '6A' }]);
     expect(addAudiences([{ id: 'c1', name: '6A' }], [{ id: 'c1', name: '6A' }, { id: 'c2', name: '6B' }]).map((x) => x.id)).toEqual(['c1', 'c2']);
+  });
+});
+
+describe('regroupement par filière', () => {
+  const rows: SectorRow[] = [
+    { sector: 'STMG', students: 20, statistics: { ABSENCE_TOTAL: { count: 8, rate: 5 } } },
+    { sector: 'Générale', students: 80, statistics: { ABSENCE_TOTAL: { count: 8, rate: 1 } } },
+    { sector: null, students: 0, statistics: {} },
+  ];
+  it('demande le regroupement sans toucher aux autres critères', () => {
+    const b = indicatorBody(initialFilters('Global', reasons, ptypes), '2026-09-01', '2026-10-31', ['u1'], [], ptypes);
+    expect(b.groupBy).toBeUndefined();
+    expect(sectorBody(b)).toEqual({ ...b, groupBy: 'sector' });
+  });
+  it('nomme « Non renseignée » les élèves sans filière', () => {
+    expect(sectorName(null)).toBe('Non renseignée');
+    expect(sectorName('  ')).toBe('Non renseignée');
+    expect(sectorName('STMG')).toBe('STMG');
+  });
+  it('le taux de l’ensemble est la moyenne des taux pondérée par les élèves', () => {
+    expect(weightedRate(rows)).toBe(1.8);
+    expect(weightedRate([])).toBe(0);
   });
 });
