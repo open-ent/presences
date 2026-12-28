@@ -113,14 +113,16 @@ public class DefaultSettingsServiceTest {
     public void updateTemplate(TestContext ctx) {
         Async async = ctx.async();
 
-        String expectedQuery = "UPDATE massmailing.template SET structure_id = ?, name = ?, content = ?, type = ?," +
-                " category = ? WHERE id = ? RETURNING id, name, content, type, structure_id, category";
-        JsonArray expectedParams = new JsonArray().add("structure_id")
+        String expectedQuery = "UPDATE massmailing.template SET name = ?, content = ?, type = ?," +
+                " category = ? WHERE id = ? AND structure_id = ? RETURNING id, name, content, type, structure_id, category";
+        // le modèle 3 doit appartenir à l'établissement du gestionnaire, et son établissement n'est jamais réécrit
+        JsonArray expectedParams = new JsonArray()
                 .add("name")
                 .add("content")
                 .add("MAIL")
                 .add("ALL")
-                .add(3);
+                .add(3)
+                .add("structure_id");
 
         vertx.eventBus().consumer("fr.openent.massmailing", message -> {
             JsonObject body = (JsonObject) message.body();
