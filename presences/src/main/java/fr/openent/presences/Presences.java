@@ -66,6 +66,7 @@ public class Presences extends BaseServer {
     public static final String REGISTRY = "presences.registry";
     public static final String CREATE_ACTION = "presences.action.create";
     public static final String STUDENT_EVENTS_VIEW = "presences.student.events.view";
+    public static final String REMARK_ACKNOWLEDGE = "presences.remark.acknowledge";
     public static final String ABSENCE_STATEMENTS_VIEW = "presences.absence.statements.view";
     public static final String MANAGE_ABSENCE_STATEMENTS = "presences.manage.absence.statements";
     public static final String MANAGE_ABSENCE_STATEMENTS_RESTRICTED = "presences.manage.absence.statements.restricted";
@@ -146,6 +147,7 @@ public class Presences extends BaseServer {
           addController(new DisciplineController());
           addController(new InitController(eb));
           addController(new StudentController(commonPresencesServiceFactory));
+          addController(new RemarkController());
           addController(new StatementAbsenceController(eb, storage));
           addController(new CollectiveAbsenceController());
           addController(new ArchiveController(commonPresencesServiceFactory));
