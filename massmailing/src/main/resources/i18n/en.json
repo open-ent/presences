@@ -1,4 +1,6 @@
 {
+  "massmailing.bulletin.mail.body": "Hello,\n\nPlease find attached the report card of {0} for the period \"{1}\".",
+  "massmailing.bulletin.mail.subject": "Report card of {0} - {1}",
   "massmailing.title": "Massmailer",
   "massmailing.pdf.generated": "Pdf generated",
   "massmailing.template.form.category.ALL": "All",

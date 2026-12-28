@@ -2,7 +2,10 @@ package fr.openent.massmailing;
 
 import fr.openent.massmailing.controller.*;
 import fr.openent.massmailing.enums.MailingType;
+import fr.openent.massmailing.service.impl.DefaultBulletinMailGateway;
+import fr.openent.massmailing.service.impl.DefaultBulletinMailService;
 import fr.openent.massmailing.starter.DatabaseStarter;
+import fr.openent.presences.common.helper.NotificationEmailHelper;
 import fr.openent.presences.common.incidents.Incidents;
 import fr.openent.presences.common.presences.Presences;
 import fr.openent.presences.common.viescolaire.Viescolaire;
@@ -64,7 +67,8 @@ public class Massmailing extends BaseServer {
 
             addController(new MassmailingController(eb, vertx, config, storage));
             addController(new SettingsController(eb));
-            addController(new EventBusController());
+            addController(new EventBusController(new DefaultBulletinMailService(
+                    new DefaultBulletinMailGateway(new NotificationEmailHelper(vertx, config)))));
             addController(new MailingController(eb, storage));
             addController(new ConfigController());
 
