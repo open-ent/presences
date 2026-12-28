@@ -382,6 +382,11 @@ public class PunishmentHelper {
                 .put("structure_id", 1)
                 .put("student_id", 1)
                 .put("grouped_punishment_id", 1)
+                // Accusé de réception (absents tant que personne n'a pris connaissance : $$REMOVE).
+                .put("acknowledged_at", cond(fieldIsNotNull("$acknowledged_at"), "$acknowledged_at", "$$REMOVE"))
+                .put("acknowledged_by", cond(fieldIsNotNull("$acknowledged_by"), "$acknowledged_by", "$$REMOVE"))
+                .put("acknowledged_by_name", cond(fieldIsNotNull("$acknowledged_by_name"), "$acknowledged_by_name", "$$REMOVE"))
+                .put("acknowledged_on_behalf", cond(fieldIsNotNull("$acknowledged_on_behalf"), "$acknowledged_on_behalf", "$$REMOVE"))
                 .put("fields.place", cond(fieldIsNotNull("$fields.place"), "$fields.place", "$$REMOVE"))
                 .put("fields.instruction", cond(fieldIsNotNull("$fields.instruction"), "$fields.instruction", "$$REMOVE"))
                 // Travail joint d'un devoir supplémentaire : [{id, name, content_type, size}] (absent : $$REMOVE).

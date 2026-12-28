@@ -27,6 +27,12 @@ public class FakeRight extends ControllerHelper {
         notImplemented(request);
     }
 
+    @Get("/rights/incidents/punishment_acknowledge")
+    @SecuredAction(Incidents.PUNISHMENT_ACKNOWLEDGE)
+    public void punishmentAcknowledge(HttpServerRequest request) {
+        notImplemented(request);
+    }
+
     @Get("/rights/incidents/punishments_view")
     @SecuredAction(Incidents.PUNISHMENTS_VIEW)
     public void punishmentsView(HttpServerRequest request) {
