@@ -528,16 +528,30 @@ public class DefaultAbsenceService extends DBService implements AbsenceService {
 
     @Override
     public void update(Long absenceId, JsonObject absenceBody, String userInfoId, boolean editEvents, Handler<Either<String, JsonObject>> handler) {
-        String beforeUpdateAbsenceQuery = "SELECT * FROM " + Presences.dbSchema + ".absence WHERE id = ? AND structure_id = ?";
-        Sql.getInstance().prepared(beforeUpdateAbsenceQuery, new JsonArray().add(absenceId).add(absenceBody.getString(Field.STRUCTURE_ID)),
+        // L'établissement vient de la base, pas du corps : ex. PUT /absence/7 avec structure_id = X alors que l'absence 7 est de A.
+        String beforeUpdateAbsenceQuery = "SELECT * FROM " + Presences.dbSchema + ".absence WHERE id = ?";
+        Sql.getInstance().prepared(beforeUpdateAbsenceQuery, new JsonArray().add(absenceId),
                 SqlResult.validUniqueResultHandler(oldAbsenceResult -> {
-                    if (oldAbsenceResult.isLeft() || oldAbsenceResult.right().getValue().isEmpty()) {
+                    if (oldAbsenceResult.isLeft()) {
                         String message = String.format("[Presences@%s::update] failed to retrieve absence", this.getClass().getSimpleName());
-                        LOGGER.error(String.format("%s %s", message, oldAbsenceResult.isLeft() ? oldAbsenceResult.isLeft() : ""));
+                        LOGGER.error(String.format("%s %s", message, oldAbsenceResult.left().getValue()));
                         handler.handle(new Either.Left<>(message));
                         return;
                     }
+                    if (oldAbsenceResult.right().getValue().isEmpty()) {
+                        // Ex. absence 999999 : erreur typée (404 côté contrôleur), sans message technique.
+                        handler.handle(new Either.Left<>(ABSENCE_INTROUVABLE));
+                        return;
+                    }
                     JsonObject oldAbsence = oldAbsenceResult.right().getValue();
+                    String structureId = oldAbsence.getString(Field.STRUCTURE_ID);
+                    // Incohérence explicite : ex. absence de A, corps structure_id = X → refus typé (401). Absent du corps : base.
+                    Object structureCorps = absenceBody.getValue(Field.STRUCTURE_ID);
+                    if (structureCorps != null && !structureCorps.equals(structureId)) {
+                        handler.handle(new Either.Left<>(ABSENCE_AUTRE_ETABLISSEMENT));
+                        return;
+                    }
+                    absenceBody.put(Field.STRUCTURE_ID, structureId);
 
                     String query = "UPDATE " + Presences.dbSchema + ".absence " +
                             " SET start_date = ?, end_date = ?, reason_id = ? " +
@@ -555,7 +569,7 @@ public class DefaultAbsenceService extends DBService implements AbsenceService {
                     }
                     values
                             .add(absenceId)
-                            .add(absenceBody.getString(Field.STRUCTURE_ID));
+                            .add(structureId);
 
                     Sql.getInstance().prepared(query, values, SqlResult.validUniqueResultHandler(absenceResult ->
                             afterPersistAbsence(absenceId, absenceBody, oldAbsence, editEvents, userInfoId, handler, absenceResult)));
