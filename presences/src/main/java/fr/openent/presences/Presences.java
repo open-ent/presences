@@ -9,6 +9,8 @@ import fr.openent.presences.controller.*;
 import fr.openent.presences.controller.events.EventController;
 import fr.openent.presences.controller.events.LatenessEventController;
 import fr.openent.presences.cron.AbsenceRemovalTask;
+import fr.openent.presences.helper.AbandonedExemptionAttachmentPurger;
+import fr.openent.presences.helper.ExemptionAttachmentStore;
 import fr.openent.presences.cron.CreateDailyRegistersTask;
 import fr.openent.presences.cron.UpdateEventRegularizationTask;
 import fr.openent.presences.db.DB;
@@ -191,6 +193,9 @@ public class Presences extends BaseServer {
             }
           }
 
+
+          // purge périodique des documents de dispense abandonnés (délai 24 h, période 60 min par défaut)
+          AbandonedExemptionAttachmentPurger.schedule(vertx, config, new ExemptionAttachmentStore(storage));
 
           // worker to be triggered manually (API will call its worker to send csv's export via email)
           futures.add(vertx.deployVerticle(EventExportWorker.class, new DeploymentOptions().setConfig(config).setWorker(true)));

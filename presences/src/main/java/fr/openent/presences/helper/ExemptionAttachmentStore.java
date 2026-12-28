@@ -31,6 +31,10 @@ public class ExemptionAttachmentStore {
     private static final String EXEMPTION = Presences.dbSchema + ".exemption";
     private static final String RECURSIVE = Presences.dbSchema + ".exemption_recursive";
 
+    /** Âge calculé côté base (même fuseau que created_at, « timestamp sans fuseau » rempli par now()). Exemple : dépôt de 30 h -> age_ms = 108000000. */
+    static final String STALE_DEPOSITS_QUERY = "SELECT id, (extract(epoch FROM (now()::timestamp - created_at)) * 1000)::bigint AS age_ms FROM "
+            + DEPOSIT + " WHERE created_at IS NOT NULL AND created_at < now()::timestamp - (? * interval '1 millisecond')";
+
     private final Storage storage;
 
     public ExemptionAttachmentStore(Storage storage) {
@@ -98,6 +102,21 @@ public class ExemptionAttachmentStore {
         Sql.getInstance().prepared(query, new JsonArray().add(fileId).add(fileId), SqlResult.validUniqueResultHandler(result -> {
             if (result.isLeft()) promise.fail(result.left().getValue());
             else promise.complete(result.right().getValue().getLong("count"));
+        }));
+        return promise.future();
+    }
+
+    /** Dépôts de plus de {@code delayMs} : { id, age_ms } ; ceux sans date de dépôt ne sont jamais retournés (created_at NULL ne satisfait pas le « < »). */
+    public Future<List<JsonObject>> findDepositsOlderThan(long delayMs) {
+        Promise<List<JsonObject>> promise = Promise.promise();
+        Sql.getInstance().prepared(STALE_DEPOSITS_QUERY, new JsonArray().add(delayMs), SqlResult.validResultHandler(result -> {
+            if (result.isLeft()) {
+                promise.fail(result.left().getValue());
+                return;
+            }
+            List<JsonObject> deposits = new ArrayList<>();
+            for (Object row : result.right().getValue()) deposits.add((JsonObject) row);
+            promise.complete(deposits);
         }));
         return promise.future();
     }
