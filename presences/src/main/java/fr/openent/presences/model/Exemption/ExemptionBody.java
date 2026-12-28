@@ -1,5 +1,6 @@
 package fr.openent.presences.model.Exemption;
 
+import fr.openent.presences.helper.ExemptionAttachmentHelper;
 import io.vertx.core.json.JsonArray;
 import io.vertx.core.json.JsonObject;
 
@@ -23,6 +24,9 @@ public class ExemptionBody extends Exemption {
         this.is_recursive = exemptionBody.getBoolean("is_recursive", false);
         this.is_every_two_weeks = exemptionBody.getBoolean("is_every_two_weeks", false);
         this.comment = exemptionBody.getString("comment", null);
+        this.remote_learning = exemptionBody.getBoolean("remote_learning", false);
+        // Document déclaré par le client : seules ses quatre propriétés sont gardées ; il est remplacé par la description du dépôt avant enregistrement.
+        this.attachment = ExemptionAttachmentHelper.sanitize(exemptionBody.getValue(ExemptionAttachmentHelper.ATTACHMENT));
         this.student_id = exemptionBody.getJsonArray("student_id", new JsonArray()).getList();
         this.startDateRecursive = exemptionBody.getString("startDateRecursive", null);
         this.endDateRecursive = exemptionBody.getString("endDateRecursive", null);

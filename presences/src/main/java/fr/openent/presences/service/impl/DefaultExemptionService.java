@@ -2,6 +2,7 @@ package fr.openent.presences.service.impl;
 
 import fr.openent.presences.Presences;
 import fr.openent.presences.common.helper.ModelHelper;
+import fr.openent.presences.helper.ExemptionAttachmentHelper;
 import fr.openent.presences.helper.ExemptionHelper;
 import fr.openent.presences.model.Exemption.ExemptionBody;
 import fr.openent.presences.model.Exemption.ExemptionView;
@@ -136,13 +137,23 @@ public class DefaultExemptionService extends SqlCrudService implements Exemption
             return;
         }
 
-        String query = "SELECT student_id, subject_id, recursive_id, attendance FROM " + Presences.dbSchema + "." +
+        // id et document joint : le registre affiche « à distance » et ouvre le document (ex. certificat médical) depuis la feuille d'appel.
+        String query = "SELECT id, student_id, subject_id, recursive_id, attendance, remote_learning, attachment_id, attachment_name, " +
+                "attachment_content_type, attachment_size FROM " + Presences.dbSchema + "." +
                 DATABASE_TABLE + " WHERE start_date <= ? AND end_date >= ? AND student_id IN " + Sql.listPrepared(studentList);
         JsonArray params = new JsonArray()
                 .add(start_date)
                 .add(end_date)
                 .addAll(new JsonArray(studentList));
-        Sql.getInstance().prepared(query, params, SqlResult.validResultHandler(handler));
+        Sql.getInstance().prepared(query, params, SqlResult.validResultHandler(result -> {
+            if (result.isLeft()) {
+                handler.handle(result);
+                return;
+            }
+            JsonArray rows = result.right().getValue();
+            rows.forEach(row -> ExemptionAttachmentHelper.shapeRow((JsonObject) row));
+            handler.handle(new Either.Right<>(rows));
+        }));
     }
 
     @Override

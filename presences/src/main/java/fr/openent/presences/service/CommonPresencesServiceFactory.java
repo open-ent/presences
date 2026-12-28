@@ -65,6 +65,10 @@ public class CommonPresencesServiceFactory {
         this.initService = new DefaultInitService();
     }
 
+    public Storage storage() {
+        return storage;
+    }
+
     // Common
     public UserService userService() {
         return userService;

@@ -7,6 +7,9 @@ import fr.openent.presences.constants.Actions;
 import fr.openent.presences.core.constants.*;
 import fr.openent.presences.enums.*;
 import fr.openent.presences.export.ExemptionCSVExport;
+import fr.openent.presences.helper.ExemptionAttachmentHelper;
+import fr.openent.presences.helper.ExemptionAttachmentStore;
+import fr.openent.presences.security.ExemptionAttachmentViewRight;
 import fr.openent.presences.model.Exemption.ExemptionBody;
 import fr.openent.presences.security.ExportRight;
 import fr.openent.presences.security.ManageExemptionRight;
@@ -23,10 +26,13 @@ import org.entcore.common.controller.ControllerHelper;
 import org.entcore.common.http.filter.ResourceFilter;
 import org.entcore.common.http.filter.Trace;
 import org.entcore.common.http.response.DefaultResponseHandler;
+import org.entcore.common.storage.Storage;
 import org.entcore.common.user.*;
+import fr.wseduc.webutils.Either;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.stream.*;
 
@@ -34,6 +40,7 @@ public class ExemptionController extends ControllerHelper {
     private final ExemptionService exemptionService;
     private final GroupService groupService;
     private final UserService userService;
+    private final ExemptionAttachmentStore attachmentStore;
 
     public ExemptionController(CommonPresencesServiceFactory commonPresencesServiceFactory) {
         super();
@@ -41,6 +48,7 @@ public class ExemptionController extends ControllerHelper {
         this.exemptionService = commonPresencesServiceFactory.exemptionService();
         this.groupService = commonPresencesServiceFactory.groupService();
         this.userService = commonPresencesServiceFactory.userService();
+        this.attachmentStore = new ExemptionAttachmentStore(commonPresencesServiceFactory.storage());
     }
 
     @Get("/exemptions")
@@ -213,6 +221,97 @@ public class ExemptionController extends ControllerHelper {
         exemptionService.getPageNumber(structureId, startDate, endDate, studentIds, field, reverse, FutureHelper.handlerJsonObject(pageNumberPromise));
     }
 
+    @Post("/exemptions/attachments")
+    @ApiDoc("Upload the document attached to an exemption (max 10 MB)")
+    @SecuredAction(value = "", type = ActionType.RESOURCE)
+    @ResourceFilter(ManageExemptionRight.class)
+    public void uploadAttachment(final HttpServerRequest request) {
+        Storage storage = attachmentStore.storage();
+        UserUtils.getUserInfos(eb, request, user -> storage.writeUploadFile(request, ExemptionAttachmentHelper.MAX_SIZE, upload -> {
+            if (!"ok".equals(upload.getString("status"))) {
+                log.error("[Presences@ExemptionController::uploadAttachment] Failed to save file: " + upload.getString("message"));
+                badRequest(request, "Le document n'a pas pu être enregistré (taille maximale "
+                        + (ExemptionAttachmentHelper.MAX_SIZE / (1024 * 1024)) + " Mo).");
+                return;
+            }
+            String fileId = upload.getString("_id");
+            JsonObject metadata = upload.getJsonObject("metadata", new JsonObject());
+            // Taille RÉELLE lue dans le stockage, jamais celle annoncée par le client. Exemple : 12 Mo déposés -> refusé et retiré.
+            storage.fileStats(fileId, stats -> {
+                if (stats.failed() || stats.result().getSizeInBytes() > ExemptionAttachmentHelper.MAX_SIZE) {
+                    storage.removeFile(fileId, removed -> { });
+                    badRequest(request, "Le document dépasse la taille maximale de "
+                            + (ExemptionAttachmentHelper.MAX_SIZE / (1024 * 1024)) + " Mo.");
+                    return;
+                }
+                JsonObject file = new JsonObject()
+                        .put(Field.ID, fileId)
+                        .put(ExemptionAttachmentHelper.NAME, metadata.getString("filename", metadata.getString("name", "document")))
+                        .put(ExemptionAttachmentHelper.CONTENT_TYPE, metadata.getString("content-type"))
+                        .put(ExemptionAttachmentHelper.SIZE, stats.result().getSizeInBytes());
+                // Trace du dépôt : seul un document déposé ici (par cet utilisateur) pourra être joint à une dispense.
+                attachmentStore.registerDeposit(fileId, user.getUserId(), file)
+                        .onSuccess(registered -> renderJson(request, file))
+                        .onFailure(error -> {
+                            storage.removeFile(fileId, removed -> { });
+                            log.error("[Presences@ExemptionController::uploadAttachment] Failed to register deposit: " + error.getMessage());
+                            renderError(request);
+                        });
+            });
+        }));
+    }
+
+    @Get("/exemptions/attachments/:fileId")
+    @ApiDoc("Download the document attached to an exemption")
+    @SecuredAction(value = "", type = ActionType.RESOURCE)
+    @ResourceFilter(ExemptionAttachmentViewRight.class)
+    public void getAttachment(final HttpServerRequest request) {
+        String fileId = request.params().get("fileId");
+        attachmentStore.findReferenced(fileId)
+                .onFailure(error -> notFound(request))
+                .onSuccess(file -> {
+                    if (file == null) {
+                        notFound(request);
+                        return;
+                    }
+                    String name = file.getString("attachment_name", "document");
+                    JsonObject metadata = new JsonObject()
+                            .put("content-type", file.getString("attachment_content_type"))
+                            .put("filename", name)
+                            .put("name", name)
+                            .put("size", file.getLong("attachment_size"));
+                    attachmentStore.storage().sendFile(fileId, name, request, false, metadata);
+                });
+    }
+
+    /**
+     * Vérifie le document déclaré par le client contre le dépôt réellement fait, puis le place (description du dépôt) dans le corps.
+     * Échoue avec un message français affichable si le document est refusé. {@code previousId} : document déjà joint à la dispense modifiée.
+     */
+    private Future<Void> resolveAttachment(ExemptionBody body, String userId, String previousId) {
+        JsonObject declared = body.getAttachment();
+        String error = ExemptionAttachmentHelper.error(declared);
+        if (error != null) return Future.failedFuture(error);
+        if (declared == null) return Future.succeededFuture();
+        return attachmentStore.findDeposit(declared.getString(Field.ID)).compose(deposit -> {
+            String depositError = ExemptionAttachmentHelper.depositError(declared, deposit, previousId, userId);
+            if (depositError != null) return Future.<Void>failedFuture(depositError);
+            body.setAttachment(ExemptionAttachmentHelper.fromDeposit(deposit));
+            return Future.<Void>succeededFuture();
+        });
+    }
+
+    /** Réponse de suppression : retire du stockage les documents qui ne sont plus référencés, après la suppression en base. */
+    private Handler<Either<String, JsonArray>> deleteHandler(HttpServerRequest request) {
+        Handler<Either<String, JsonArray>> response = DefaultResponseHandler.arrayResponseHandler(request);
+        return result -> {
+            if (result.isRight()) {
+                attachmentStore.removeUnreferenced(ExemptionAttachmentStore.attachmentIds(result.right().getValue()));
+            }
+            response.handle(result);
+        };
+    }
+
     @Post("/exemptions")
     @ApiDoc("Create given exemptions")
     @SecuredAction(Presences.MANAGE_EXEMPTION)
@@ -239,7 +338,9 @@ public class ExemptionController extends ControllerHelper {
                                 if (hasUnallowedStudentIds) {
                                     renderError(request);
                                 } else {
-                                    exemptionService.create(exemptionBody, DefaultResponseHandler.arrayResponseHandler(request));
+                                    resolveAttachment(exemptionBody, user.getUserId(), null)
+                                            .onFailure(error -> badRequest(request, error.getMessage()))
+                                            .onSuccess(resolved -> exemptionService.create(exemptionBody, DefaultResponseHandler.arrayResponseHandler(request)));
                                 }
                             });
                 }));
@@ -280,7 +381,17 @@ public class ExemptionController extends ControllerHelper {
                             if (hasUnallowedStudentIds) {
                                 renderError(request);
                             } else {
-                                exemptionService.update(id, exemptionBody, DefaultResponseHandler.defaultResponseHandler(request));
+                                // Document déjà joint avant la modification : il peut rester (même de la part d'un autre déposant) ou être remplacé/retiré.
+                                attachmentStore.previousAttachmentId(exemptionBody.isRecursive(), id)
+                                        .compose(previousId -> resolveAttachment(exemptionBody, user.getUserId(), previousId).map(previousId))
+                                        .onFailure(error -> badRequest(request, error.getMessage()))
+                                        .onSuccess(previousId -> exemptionService.update(id, exemptionBody, result -> {
+                                            if (result.isRight() && previousId != null) {
+                                                // Après la modification en base : l'ancien document n'est retiré que s'il n'est plus référencé.
+                                                attachmentStore.removeUnreferenced(Collections.singletonList(previousId));
+                                            }
+                                            DefaultResponseHandler.defaultResponseHandler(request).handle(result);
+                                        }));
                             }
                         });
             });
@@ -294,7 +405,7 @@ public class ExemptionController extends ControllerHelper {
     @Trace(Actions.EXEMPTION_DELETION)
     public void deleteExemption(final HttpServerRequest request) {
         List<String> exemption_ids = request.params().contains("id") ? Arrays.asList(request.getParam("id").split("\\s*,\\s*")) : null;
-        exemptionService.delete(exemption_ids, DefaultResponseHandler.arrayResponseHandler(request));
+        exemptionService.delete(exemption_ids, deleteHandler(request));
     }
 
     @Delete("/exemption/recursive")
@@ -304,6 +415,6 @@ public class ExemptionController extends ControllerHelper {
     @Trace(Actions.EXEMPTION_DELETION)
     public void deleteRecursiveExemption(final HttpServerRequest request) {
         List<String> exemption_ids = request.params().contains("id") ? Arrays.asList(request.getParam("id").split("\\s*,\\s*")) : null;
-        exemptionService.deleteRecursive(exemption_ids, DefaultResponseHandler.arrayResponseHandler(request));
+        exemptionService.deleteRecursive(exemption_ids, deleteHandler(request));
     }
 }
