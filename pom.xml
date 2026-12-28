@@ -74,6 +74,14 @@
             <version>${junitVersion}</version>
             <scope>test</scope>
         </dependency>
+        <!-- Sans le moteur « vintage », surefire (plate-forme JUnit 5) n'exécute AUCUN test JUnit 4
+             (ex. @RunWith(VertxUnitRunner.class) : « Tests run: 0 »). -->
+        <dependency>
+            <groupId>org.junit.vintage</groupId>
+            <artifactId>junit-vintage-engine</artifactId>
+            <version>${junitVersion}</version>
+            <scope>test</scope>
+        </dependency>
         <dependency>
             <groupId>org.mockito</groupId>
             <artifactId>mockito-core</artifactId>
@@ -98,10 +106,11 @@
             <version>${powerMockVersion}</version>
             <scope>test</scope>
         </dependency>
+        <!-- DefaultReasonServiceTest importe net.minidev.json.JSONObject (absent du classpath sinon). -->
         <dependency>
-            <groupId>org.powermock</groupId>
-            <artifactId>powermock-module-testng</artifactId>
-            <version>${powerMockVersion}</version>
+            <groupId>net.minidev</groupId>
+            <artifactId>json-smart</artifactId>
+            <version>2.5.1</version>
             <scope>test</scope>
         </dependency>
         <dependency>
@@ -148,6 +157,19 @@
                     <compilerArgs>
                         <arg>-proc:full</arg>
                     </compilerArgs>
+                </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <!-- Java 17 : PowerMock (Whitebox, @PrepareForTest) refléchit sur java.base ;
+                         sans ces ouvertures : InaccessibleObjectException (ex. java.lang.reflect.Field.modifiers). -->
+                    <argLine>--add-opens java.base/java.lang=ALL-UNNAMED --add-opens java.base/java.util=ALL-UNNAMED --add-opens java.base/java.lang.reflect=ALL-UNNAMED --add-opens java.base/java.util.concurrent=ALL-UNNAMED --add-opens java.base/java.util.stream=ALL-UNNAMED --add-opens java.base/java.text=ALL-UNNAMED --add-opens java.base/java.time=ALL-UNNAMED</argLine>
+                    <systemPropertyVariables>
+                        <!-- Un test Vert.x.unit qui attend un Async jamais complété échoue après 60 s au lieu de bloquer le build. -->
+                        <vertx.test.timeout>60000</vertx.test.timeout>
+                    </systemPropertyVariables>
                 </configuration>
             </plugin>
             <plugin> <!-- Plugin enabling parent pom version to be resolved when building any submodule alone -->

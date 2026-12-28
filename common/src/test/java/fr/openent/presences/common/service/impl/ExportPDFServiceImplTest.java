@@ -1,5 +1,6 @@
 package fr.openent.presences.common.service.impl;
 
+import fr.wseduc.webutils.collections.SharedDataHelper;
 import fr.wseduc.webutils.Either;
 import io.vertx.core.Handler;
 import io.vertx.core.Vertx;
@@ -20,6 +21,9 @@ public class ExportPDFServiceImplTest {
     @Before
     public void setUp() {
         this.vertx = Vertx.vertx();
+        // Le constructeur lit SharedDataHelper (config partagée) : sans init(vertx) -> NullPointerException
+        // « this.vertx is null » (en production le démarrage d'entcore l'initialise).
+        SharedDataHelper.getInstance().init(this.vertx);
     }
 
     @Test

@@ -189,12 +189,13 @@ public class WeeklyTest extends DBService {
 
     private JsonObject expectedCountEventTypedBySlotsPipelineFromStudent() {
         return new JsonObject("{" +
-                "\"pipeline\": [{\"$match\": {" +
-                "\"structure_id\": \"111\"," +
-                "\"_id.start_at\": {\"$lt\": \"2021-06-30 23:59:59\"}," +
-                "\"_id.end_at\": {\"$gt\": \"2021-06-01 08:00:00\"}," +
-                "\"_id.audience_id\": {\"$in\": [\"222\"]}" +
-                "}}, {\"$addFields\": {\"dayOfWeek\": {\"$isoDayOfWeek\": {\"$dateFromString\": {\"dateString\": \"$_id.start_at\"}}}" +
+                // Le pilote MongoDB actuel sérialise Filters.and(...) en {"$and": [...]} (et non plus à plat).
+                "\"pipeline\": [{\"$match\": {\"$and\": [" +
+                "{\"structure_id\": \"111\"}," +
+                "{\"_id.start_at\": {\"$lt\": \"2021-06-30 23:59:59\"}}," +
+                "{\"_id.end_at\": {\"$gt\": \"2021-06-01 08:00:00\"}}," +
+                "{\"_id.audience_id\": {\"$in\": [\"222\"]}}" +
+                "]}}, {\"$addFields\": {\"dayOfWeek\": {\"$isoDayOfWeek\": {\"$dateFromString\": {\"dateString\": \"$_id.start_at\"}}}" +
                 "}}, {\"$group\": {\"_id\": {\"slot_id\": \"$slot_id\",\"dayOfWeek\": \"$dayOfWeek\"},\"count\": {\"$sum\": 1}" +
                 "}}, {\"$project\": { \"_id\": 0,\"slot_id\": \"$_id.slot_id\",\"dayOfWeek\": \"$_id.dayOfWeek\",\"count\": {\"$sum\": \"$count\"}" +
                 "}}]" +
@@ -203,12 +204,13 @@ public class WeeklyTest extends DBService {
 
     private JsonObject expectedCountEventTypedBySlotsPipelineFromAudience() {
         return new JsonObject("{" +
-                "\"pipeline\": [{\"$match\": {" +
-                "\"structure_id\": \"111\"," +
-                "\"_id.start_at\": {\"$lt\": \"2021-06-30 23:59:59\"}," +
-                "\"_id.end_at\": {\"$gt\": \"2021-06-01 08:00:00\"}," +
-                "\"_id.audience_id\": {\"$in\": [\"222\"]}" +
-                "}}, {\"$addFields\": {\"dayOfWeek\": {\"$isoDayOfWeek\": {\"$dateFromString\": {\"dateString\": \"$_id.start_at\"}}}" +
+                // Le pilote MongoDB actuel sérialise Filters.and(...) en {"$and": [...]} (et non plus à plat).
+                "\"pipeline\": [{\"$match\": {\"$and\": [" +
+                "{\"structure_id\": \"111\"}," +
+                "{\"_id.start_at\": {\"$lt\": \"2021-06-30 23:59:59\"}}," +
+                "{\"_id.end_at\": {\"$gt\": \"2021-06-01 08:00:00\"}}," +
+                "{\"_id.audience_id\": {\"$in\": [\"222\"]}}" +
+                "]}}, {\"$addFields\": {\"dayOfWeek\": {\"$isoDayOfWeek\": {\"$dateFromString\": {\"dateString\": \"$_id.start_at\"}}}" +
                 "}}, {\"$group\": {\"_id\": {\"slot_id\": \"$slot_id\",\"dayOfWeek\": \"$dayOfWeek\"},\"count\": {\"$sum\": \"$student_count\"}" +
                 "}}, {\"$project\": { \"_id\": 0,\"slot_id\": \"$_id.slot_id\",\"dayOfWeek\": \"$_id.dayOfWeek\",\"count\": {\"$sum\": \"$count\"}" +
                 "}}]" +

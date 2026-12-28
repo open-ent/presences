@@ -1,5 +1,6 @@
 package fr.openent.presences.service.impl;
 
+import fr.wseduc.webutils.collections.SharedDataHelper;
 import fr.openent.presences.core.constants.Field;
 import fr.openent.presences.db.DB;
 import fr.openent.presences.service.AbsenceService;
@@ -26,6 +27,9 @@ public class RegisterServiceTest {
 
     @Before
     public void setUp() {
+        // Le constructeur de la fabrique crée DefaultWorkspaceService -> FolderManager -> SharedDataHelper.getLocal :
+        // sans init(vertx) -> NullPointerException « this.vertx is null » (en prod, le démarrage d'entcore l'initialise).
+        SharedDataHelper.getInstance().init(Vertx.vertx());
         CommonPresencesServiceFactory commonPresencesServiceFactory = new CommonPresencesServiceFactory(Vertx.vertx(), null, new JsonObject(), "");
         this.registerService = new DefaultRegisterService(commonPresencesServiceFactory);
     }

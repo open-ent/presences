@@ -43,8 +43,9 @@ public class InitServiceTest extends DBService {
 
         JsonArray params1D = new JsonArray();
         params1D.add(STRUCTURE_ID);
-        params1D.add(4).add(3).add(3).add(3);
-        params1D.add(4).add(3).add(3).add(3);
+        // 1D : absences 4, retards 5, incidents et cahiers oubliés 999 = désactivés (commit d4294acf, COCO-4008)
+        params1D.add(4).add(5).add(999).add(999);
+        params1D.add(4).add(5).add(999).add(999);
         params1D.add(STRUCTURE_ID);
 
         settingsPromise1D.future().onComplete(res -> {

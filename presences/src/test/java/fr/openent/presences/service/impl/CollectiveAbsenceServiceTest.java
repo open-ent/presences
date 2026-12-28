@@ -48,8 +48,9 @@ public class CollectiveAbsenceServiceTest extends DBService {
 
             ctx.assertEquals(params, new JsonArray()
                     .add(STRUCTURE_ID)
-                    .add(END_DATE)
-                    .add(START_DATE)
+                    // Date seule -> bornée sur la journée complète (commit 33e9413d), ex. "2023-02-10" -> "2023-02-10 23:59:59"
+                    .add(END_DATE + " 23:59:59")
+                    .add(START_DATE + " 00:00:00")
                     .add(0L)
                     .add(true)
                     .add(AUDIENCE_ID)
@@ -70,8 +71,9 @@ public class CollectiveAbsenceServiceTest extends DBService {
             JsonArray params = invocation.getArgument(1);
             ctx.assertEquals(params, new JsonArray()
                     .add(STRUCTURE_ID)
-                    .add(END_DATE)
-                    .add(START_DATE)
+                    // Date seule -> bornée sur la journée complète (commit 33e9413d), ex. "2023-02-10" -> "2023-02-10 23:59:59"
+                    .add(END_DATE + " 23:59:59")
+                    .add(START_DATE + " 00:00:00")
                     .add(0L)
                     .add(true)
                     .add(AUDIENCE_ID));

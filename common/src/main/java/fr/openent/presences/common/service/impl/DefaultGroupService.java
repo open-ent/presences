@@ -176,11 +176,11 @@ public class DefaultGroupService extends DBService implements GroupService {
         }
 
         String query = String.format("MATCH (u:User {profiles: ['Student']})-[:IN]->(pg:ProfileGroup)-[:DEPENDS]" +
-                "->(s:Structure {id:{%s}}) " +
+                "->(s:Structure {id:$%s}) " +
                 " OPTIONAL MATCH (c:Class)<-[:DEPENDS]-(:ProfileGroup)<-[:IN]-(u)" +
                 " OPTIONAL MATCH (g:Group)<-[:IN]-(u)" +
                 " WITH u, c, g" +
-                " WHERE c.id IN {%s} OR g.id IN {%s}" +
+                " WHERE c.id IN $%s OR g.id IN $%s" +
                 " RETURN DISTINCT u.id as id, (u.lastName + ' ' + u.firstName) as displayName, u.lastName as lastName," +
                 " u.firstName as firstName, 'USER' as type, COLLECT(DISTINCT {id: c.id, name: c.name}) as classes, " +
                 " COLLECT(DISTINCT {id: g.id, name: g.name}) as groups" +
