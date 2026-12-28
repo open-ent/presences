@@ -18,26 +18,39 @@ public class DefaultSettingsService implements SettingsService {
 
     private String returningValues = "id, name, content, type, structure_id, category";
 
+    /**
+     * Requête de lecture des modèles : un « ? » par paramètre de {@link #buildTemplatesParams}, dans le même ordre.
+     * Exemple : [ABSENCES] -> "... WHERE structure_id = ? AND type = ? AND ( 0 = 1 OR category = ? OR category = ?);"
+     * (l'espace avant AND est indispensable : "type = ?AND" est rejeté par PostgreSQL, « trailing junk after parameter »).
+     * Exemple : [ALL] -> "... WHERE structure_id = ? AND type = ?;" (aucun filtre de catégorie).
+     */
+    static String buildTemplatesQuery(List<String> listCategory) {
+        final StringBuilder queryBuilder = new StringBuilder("SELECT id, name, content, type, structure_id, category FROM " + Massmailing.dbSchema + ".template WHERE structure_id = ? AND type = ?");
+        if (!listCategory.contains("ALL")) {
+            queryBuilder.append(" AND ( 0 = 1");
+            listCategory.forEach(category -> queryBuilder.append(" OR category = ?"));
+            queryBuilder.append(" OR category = ?)");
+        }
+        return queryBuilder.append(";").toString();
+    }
+
+    /** Paramètres de {@link #buildTemplatesQuery}. Exemple : (MAIL, S, [ABSENCES]) -> [S, MAIL, ABSENCES, ALL]. */
+    static JsonArray buildTemplatesParams(MailingType type, String structure, List<String> listCategory) {
+        final JsonArray params = new JsonArray().add(structure).add(type.toString());
+        if (!listCategory.contains("ALL")) {
+            listCategory.forEach(params::add);
+            params.add("ALL");
+        }
+        return params;
+    }
+
     @Override
     public Future<List<Template>> getTemplates(MailingType type, String structure, List<String> listCategory) {
         Promise<List<Template>> promise = Promise.promise();
-        final StringBuilder queryBuilder = new StringBuilder("SELECT id, name, content, type, structure_id, category FROM " + Massmailing.dbSchema + ".template WHERE structure_id = ? AND type = ?");
-        JsonArray params = new JsonArray()
-                .add(structure)
-                .add(type.toString());
-        if (!listCategory.contains("ALL")) {
-            queryBuilder.append("AND ( 0 = 1");
-            listCategory.stream().forEach(category -> {
-                queryBuilder.append(" OR category = ?");
-                params.add(category);
-            });
-            queryBuilder.append(" OR category = ?)");
-            params.add("ALL");
-        }
-        queryBuilder.append(";");
+        final String query = buildTemplatesQuery(listCategory);
+        final JsonArray params = buildTemplatesParams(type, structure, listCategory);
 
-
-        Sql.getInstance().prepared(queryBuilder.toString(), params,
+        Sql.getInstance().prepared(query, params,
                 SqlResult.validResultHandler(IModelHelper.sqlResultToIModel(promise, Template.class,
                         String.format("[Massmailing@%s::getTemplates] Failed to get templates", this.getClass().getSimpleName())
                 )));
