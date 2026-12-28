@@ -8,7 +8,7 @@ import { api } from '../api';
 import { QueryErrors } from '../components/QueryErrors';
 import { StudentSearch } from '../components/StudentSearch';
 import { Pager } from '../components/Pager';
-import { audienceSelection, CATEGORY_LABEL, CategoryId, PunishmentForm, ProcessFilter, absenceStatus, anomalyStudents, emptyForm, emptySlot, exclusionDays, isDefinitiveType, formError, formFromPunishment, listParams } from '../punishments';
+import { Attachment, audienceSelection, attachmentUrl, formatSize, MAX_ATTACHMENTS, MAX_ATTACHMENT_BYTES, CATEGORY_LABEL, CategoryId, PunishmentForm, ProcessFilter, absenceStatus, anomalyStudents, emptyForm, emptySlot, exclusionDays, isDefinitiveType, formError, formFromPunishment, listParams } from '../punishments';
 import { canCreateType, useRights } from '../rights';
 import { useStructure } from '../structure';
 import { dateFr, schoolYear } from '../utils';
@@ -23,6 +23,7 @@ const FORM_ERRORS: Record<string, string> = {
   'period-order': 'La fin ne peut pas précéder le début.',
   suspension: "Indiquez une durée de sursis d'au moins 1 jour.",
   'suspension-definitive': "Une exclusion définitive ne peut pas être assortie d'un sursis.",
+  'attachments-max': 'Une punition accepte au plus 3 fichiers joints.',
   'suspension-max': "Le sursis ne peut pas dépasser la durée de l'exclusion.",
 };
 
@@ -103,6 +104,33 @@ export function Punitions() {
 
   const err = formError(form);
   const set = (patch: Partial<PunishmentForm>) => setForm((f) => ({ ...f, ...patch }));
+  // Dépôt des fichiers du travail à faire : un message d'erreur en français (ex. « exercices.pdf dépasse 10 Mo ») ou rien.
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState('');
+  const addFiles = async (files: FileList | null) => {
+    const picked = Array.from(files ?? []);
+    if (picked.length === 0) return;
+    setUploadError('');
+    if (form.attachments.length + picked.length > MAX_ATTACHMENTS) {
+      setUploadError(`Une punition accepte au plus ${MAX_ATTACHMENTS} fichiers joints.`);
+      return;
+    }
+    const tooBig = picked.find((f) => f.size > MAX_ATTACHMENT_BYTES);
+    if (tooBig) {
+      setUploadError(`Le fichier « ${tooBig.name} » dépasse ${formatSize(MAX_ATTACHMENT_BYTES)}.`);
+      return;
+    }
+    setUploading(true);
+    try {
+      const saved: Attachment[] = [];
+      for (const f of picked) saved.push(await api.uploadAttachment(f));
+      setForm((cur) => ({ ...cur, attachments: [...cur.attachments, ...saved] }));
+    } catch (e) {
+      setUploadError(e instanceof Error && e.name === 'PunishmentRejected' ? e.message : "Le dépôt du fichier a échoué.");
+    } finally {
+      setUploading(false);
+    }
+  };
   const setSlot = (i: number, patch: Partial<PunishmentForm['slots'][number]>) => set({ slots: form.slots.map((s, j) => (j === i ? { ...s, ...patch } : s)) });
   const openForm = () => { setForm(emptyForm(structureId)); setOldPeriod(null); setSubmitted(false); setSaved(null); setCreating(true); };
   const openEdit = async (p: (typeof punishments)[number]) => {
@@ -265,16 +293,48 @@ export function Punitions() {
           </div>
 
           {form.categoryId === 1 && (
-            <div className="d-flex gap-12 flex-wrap mb-12">
-              <div>
-                <label htmlFor="pun-delay" className="form-label">{t('incidents.punishment.delay', { defaultValue: 'À rendre le' })}</label>
-                <input id="pun-delay" type="date" className="form-control" value={form.delayDate} onChange={(e) => set({ delayDate: e.target.value })} />
+            <>
+              <div className="d-flex gap-12 flex-wrap mb-12">
+                <div>
+                  <label htmlFor="pun-delay" className="form-label">{t('incidents.punishment.delay', { defaultValue: 'À rendre le' })}</label>
+                  <input id="pun-delay" type="date" className="form-control" value={form.delayDate} onChange={(e) => set({ delayDate: e.target.value })} />
+                  <p className="text-muted m-0" data-delay-help>{t('incidents.punishment.delay.help', { defaultValue: "Jour où l'élève doit remettre son travail. Exemple : le vendredi 30 octobre." })}</p>
+                </div>
+                <div className="flex-grow-1">
+                  <label htmlFor="pun-instruction" className="form-label">{t('incidents.punishment.instruction', { defaultValue: 'Consigne' })}</label>
+                  <input id="pun-instruction" className="form-control" value={form.instruction} onChange={(e) => set({ instruction: e.target.value })} />
+                  <p className="text-muted m-0" data-instruction-help>{t('incidents.punishment.instruction.help', { defaultValue: "Ce que l'élève doit faire. Exemple : refaire les exercices 3 à 5 page 42 et les rendre sur copie." })}</p>
+                </div>
               </div>
-              <div className="flex-grow-1">
-                <label htmlFor="pun-instruction" className="form-label">{t('incidents.punishment.instruction', { defaultValue: 'Consigne' })}</label>
-                <input id="pun-instruction" className="form-control" value={form.instruction} onChange={(e) => set({ instruction: e.target.value })} />
+              <div className="mb-12" data-attachments>
+                <h3 style={{ fontSize: 15, fontWeight: 700 }} className="mb-8">{t('incidents.punishment.attachments', { defaultValue: 'Fichiers joints au travail à faire' })}</h3>
+                <input
+                  id="pun-attachments"
+                  type="file"
+                  multiple
+                  className="form-control"
+                  data-attachment-input
+                  aria-label={t('incidents.punishment.attachments', { defaultValue: 'Fichiers joints au travail à faire' })}
+                  disabled={uploading || form.attachments.length >= MAX_ATTACHMENTS}
+                  onChange={(e) => { void addFiles(e.target.files); e.target.value = ''; }}
+                />
+                <p className="text-muted m-0" data-attachments-help>{t('incidents.punishment.attachments.help', { defaultValue: "Ajoutez le sujet ou les documents que l'élève doit utiliser : jusqu'à 3 fichiers de 10 Mo chacun. Exemple : la feuille d'exercices en PDF. Seuls l'élève, ses responsables et le personnel de l'établissement pourront les ouvrir ; ils sont supprimés avec la punition." })}</p>
+                {uploading && <p className="text-muted m-0" role="status">{t('incidents.punishment.attachments.uploading', { defaultValue: 'Dépôt en cours…' })}</p>}
+                {uploadError && <div className="alert alert-warning mt-8" role="alert" data-attachment-error>{uploadError}</div>}
+                {form.attachments.length > 0 && (
+                  <ul className="list-unstyled mt-8 mb-0" data-attachment-list>
+                    {form.attachments.map((a) => (
+                      <li key={a.id} className="d-flex gap-8 align-items-center mb-4" data-attachment={a.id}>
+                        <span>{a.name} <span className="text-muted">({formatSize(a.size)})</span></span>
+                        <button type="button" className="btn btn-outline-secondary btn-sm" aria-label={`Retirer le fichier ${a.name}`} data-attachment-remove={a.id} onClick={() => set({ attachments: form.attachments.filter((x) => x.id !== a.id) })}>
+                          {t('incidents.punishment.attachments.remove', { defaultValue: 'Retirer' })}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </div>
-            </div>
+            </>
           )}
           {form.categoryId === 2 && (
             <div className="mb-12" data-slots>
@@ -416,7 +476,16 @@ export function Punitions() {
                   <td>{dateFr(p.createdAt)}</td>
                   <td>{p.studentName || '—'}</td>
                   <td>{p.typeLabel || '—'}</td>
-                  <td>{p.details || '—'}</td>
+                  <td>
+                    {p.details || '—'}
+                    {p.attachments.length > 0 && (
+                      <ul className="list-unstyled mb-0 mt-4" data-attachment-links={p.id}>
+                        {p.attachments.map((a) => (
+                          <li key={a.id}><a href={attachmentUrl(p.id, a.id)} target="_blank" rel="noreferrer">{a.name}</a> <span className="text-muted">({formatSize(a.size)})</span></li>
+                        ))}
+                      </ul>
+                    )}
+                  </td>
                   <td>{p.description || '—'}</td>
                   <td>
                     {canManage ? (

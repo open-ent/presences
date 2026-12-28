@@ -4,6 +4,32 @@ export type CategoryId = 1 | 2 | 3 | 4;
 /** 1 travail supplémentaire, 2 retenue, 3 blâme, 4 exclusion. */
 export const CATEGORY_LABEL: Record<CategoryId, string> = { 1: 'Travail supplémentaire', 2: 'Retenue', 3: 'Blâme', 4: 'Exclusion' };
 
+/** Fichier joint au travail à faire (déjà déposé sur le serveur). Exemple : { id: '5f3a', name: 'exercices.pdf', contentType: 'application/pdf', size: 204800 }. */
+export interface Attachment { id: string; name: string; contentType: string; size: number }
+
+/** Limites contrôlées aussi par le serveur : 3 fichiers par punition, 10 Mo par fichier. */
+export const MAX_ATTACHMENTS = 3;
+export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
+
+/** Taille lisible. Exemples : 512 → « 512 octets » ; 204800 → « 200 Ko » ; 5 242 880 → « 5 Mo » ; 1 572 864 → « 1,5 Mo ». */
+export function formatSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} octet${bytes > 1 ? 's' : ''}`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} Ko`;
+  return `${(Math.round((bytes / (1024 * 1024)) * 10) / 10).toString().replace('.', ',')} Mo`;
+}
+
+/** Adresse d'ouverture d'un fichier joint (réservée à l'élève, ses responsables et au personnel). */
+export const attachmentUrl = (punishmentId: string, fileId: string): string => `/incidents/punishments/${punishmentId}/attachments/${fileId}`;
+
+/** Fichiers joints d'un champ « fields » de punition (format serveur → format écran), liste vide s'il n'y en a pas. */
+export function attachmentsOf(fields: unknown): Attachment[] {
+  const raw = (fields as { attachments?: unknown } | null | undefined)?.attachments;
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((a): a is { id: string; name?: string; content_type?: string; size?: number } => typeof a?.id === 'string')
+    .map((a) => ({ id: a.id, name: a.name ?? 'fichier', contentType: a.content_type ?? '', size: Number(a.size ?? 0) }));
+}
+
 export interface Slot { date: string; startTime: string; endTime: string; place: string; /** Identifiant de la retenue existante (édition). */ id?: string }
 
 /** Absence déclarée en même temps qu'une exclusion. */
@@ -23,6 +49,8 @@ export interface PunishmentForm {
   /** Travail supplémentaire : date de remise (YYYY-MM-DD) et consigne. */
   delayDate: string;
   instruction: string;
+  /** Travail supplémentaire : fichiers joints au travail à faire (3 au plus). */
+  attachments: Attachment[];
   /** Retenue : créneaux. */
   slots: Slot[];
   /** Exclusion : début/fin (YYYY-MM-DD) et présence obligatoire. */
@@ -49,6 +77,7 @@ export const emptyForm = (structureId: string): PunishmentForm => ({
   description: '',
   delayDate: '',
   instruction: '',
+  attachments: [],
   slots: [emptySlot()],
   excludeStart: '',
   excludeEnd: '',
@@ -90,6 +119,7 @@ export function formError(f: PunishmentForm): string | null {
   if (f.typeId === null || f.categoryId === null) return 'type';
   if (f.studentIds.length === 0) return 'students';
   if (f.categoryId === 1 && !f.delayDate) return 'delay';
+  if (f.categoryId === 1 && f.attachments.length > MAX_ATTACHMENTS) return 'attachments-max';
   if (f.categoryId === 2) {
     if (f.slots.length === 0) return 'slots';
     for (const s of f.slots) {
@@ -115,12 +145,17 @@ const absencePart = (f: PunishmentForm) => (f.absence.enabled ? { absence: { rea
 /** Sursis : envoyé seulement s'il est coché, pour qu'une exclusion sans sursis garde le même corps qu'avant. */
 const suspensionPart = (f: PunishmentForm) => (f.suspended ? { suspended: true, suspended_days: suspendedDaysValue(f.suspendedDays) } : {});
 
+/** Fichiers joints au format serveur, seulement s'il y en a. Exemple : [{ id: 'a', name: 'devoir.pdf' }] → { attachments: [{ id: 'a', name: 'devoir.pdf', content_type, size }] }. */
+const attachmentsPart = (f: PunishmentForm) =>
+  f.attachments.length > 0 ? { attachments: f.attachments.map((a) => ({ id: a.id, name: a.name, content_type: a.contentType, size: a.size })) } : {};
+
 /** Corps de POST /incidents/punishments (« fields » : tableau pour la retenue, objet sinon). */
 export function createBody(f: PunishmentForm): Record<string, unknown> {
   const base = { structure_id: f.structureId, type_id: f.typeId, student_ids: f.studentIds, description: f.description, ...(f.incidentId ? { incident_id: f.incidentId } : {}) };
   switch (f.categoryId) {
     case 1:
-      return { ...base, fields: { delay_at: sec(f.delayDate, '00:00:00'), instruction: f.instruction } };
+      // Sans fichier, le corps reste identique à celui d'avant (pas de champ « attachments »).
+      return { ...base, fields: { delay_at: sec(f.delayDate, '00:00:00'), instruction: f.instruction, ...attachmentsPart(f) } };
     case 2:
       return { ...base, fields: f.slots.map((s) => ({ start_at: sec(s.date, s.startTime), end_at: sec(s.date, s.endTime), place: s.place })) };
     case 4:
@@ -179,7 +214,11 @@ export function fieldsSummary(fields: unknown): string {
       .join(' ; ');
   }
   const f = (fields ?? {}) as { delay_at?: string; instruction?: string; start_at?: string; end_at?: string; suspended?: boolean; suspended_days?: number };
-  if (f.delay_at) return `${fr(f.delay_at)}${f.instruction ? ` — ${f.instruction}` : ''}`;
+  // Exemple : « 30/10/2026 — Exercices 3 à 5 — 2 fichiers joints » ; sans fichier, rien n'est ajouté.
+  if (f.delay_at) {
+    const n = attachmentsOf(fields).length;
+    return `${fr(f.delay_at)}${f.instruction ? ` — ${f.instruction}` : ''}${n > 0 ? ` — ${n} fichier${n > 1 ? 's' : ''} joint${n > 1 ? 's' : ''}` : ''}`;
+  }
   // Exemple : « 02/11/2026 → 06/11/2026 — avec sursis (3 jours) » ; sans sursis, rien n'est ajouté.
   if (f.start_at && f.end_at) {
     const period = `${fr(f.start_at)} → ${fr(f.end_at)}`;
@@ -219,6 +258,7 @@ export function formFromPunishment(p: RawPunishment, group: RawPunishment[] = []
   if (cat === 1) {
     out.delayDate = (fields.delay_at ?? '').slice(0, 10);
     out.instruction = fields.instruction ?? '';
+    out.attachments = attachmentsOf(p.fields);
   } else if (cat === 2) {
     const all = group.length > 0 ? group : [p];
     out.slots = all
