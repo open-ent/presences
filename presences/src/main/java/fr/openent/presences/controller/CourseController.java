@@ -7,6 +7,7 @@ import fr.openent.presences.core.constants.*;
 import fr.openent.presences.export.RegisterCSVExport;
 import fr.openent.presences.helper.CourseHelper;
 import fr.openent.presences.model.*;
+import fr.openent.presences.security.CourseExportRight;
 import fr.openent.presences.security.RegisterViewRight;
 import fr.openent.presences.service.*;
 import fr.openent.presences.service.impl.*;
@@ -93,10 +94,23 @@ public class CourseController extends ControllerHelper {
                 });
     }
 
-    @Get("/courses/export")
-    @ApiDoc("Export courses")
+    /**
+     * Déclaration du droit de workflow « presences.export » (inventaire des rôles, profils, front). Son nom technique
+     * « CourseController|exportCourses » est celui stocké dans les rôles et testé par le front : il ne doit pas changer.
+     * La route réelle est exportCoursesOfStructure : le framework n'exécute un @ResourceFilter que pour une route de type
+     * RESOURCE, jamais pour un droit de workflow (même motif que FakeRight et EventController « /rights/read/events »).
+     */
+    @Get("/rights/courses/export")
     @SecuredAction(Presences.EXPORT)
     public void exportCourses(HttpServerRequest request) {
+        request.response().setStatusCode(501).end();
+    }
+
+    @Get("/courses/export")
+    @ApiDoc("Export courses")
+    @ResourceFilter(CourseExportRight.class)
+    @SecuredAction(value = "", type = ActionType.RESOURCE)
+    public void exportCoursesOfStructure(HttpServerRequest request) {
         MultiMap params = request.params();
         if (!courseHelper.checkParams(params)) {
             badRequest(request);
@@ -106,7 +120,8 @@ public class CourseController extends ControllerHelper {
         boolean forgottenFilter = params.contains(Field.FORGOTTEN_REGISTERS) &&
                 Boolean.parseBoolean(request.getParam(Field.FORGOTTEN_REGISTERS));
 
-        settingsService.retrieveMultipleSlots(Field.STRUCTURE)
+        // Réglage de l'établissement exporté (ex. structure=abc), comme GET /courses ; la constante « structure » ne désignait aucun établissement.
+        settingsService.retrieveMultipleSlots(params.get(Field.STRUCTURE))
                 .onFailure(fail -> {
                     String message = String.format("[Presences@%s::exportCourses] Failed to get multiple slot setting: " +
                             "%s", this.getClass().getSimpleName(), fail.getMessage());

@@ -1,5 +1,6 @@
 package fr.openent.presences.security;
 
+import fr.openent.presences.common.security.StructureParam;
 import fr.openent.presences.core.constants.Field;
 import fr.openent.presences.enums.WorkflowActions;
 import io.vertx.core.http.HttpServerRequest;
