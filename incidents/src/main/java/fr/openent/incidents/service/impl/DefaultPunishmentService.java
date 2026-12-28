@@ -1,11 +1,14 @@
 package fr.openent.incidents.service.impl;
 
 import fr.openent.incidents.Incidents;
+import fr.openent.incidents.helper.PunishmentAttachmentCleaner;
+import fr.openent.incidents.helper.PunishmentAttachmentHelper;
 import fr.openent.incidents.helper.PunishmentHelper;
 import fr.openent.incidents.helper.PunishmentTypeHelper;
 import fr.openent.incidents.model.Punishment;
 import fr.openent.incidents.model.PunishmentType;
 import fr.openent.incidents.model.punishmentCategory.DetentionCategory;
+import fr.openent.incidents.model.punishmentCategory.DutyCategory;
 import fr.openent.incidents.model.InvalidPunishmentException;
 import fr.openent.incidents.model.punishmentCategory.ExcludeCategory;
 import fr.openent.incidents.model.punishmentCategory.PunishmentCategory;
@@ -30,6 +33,7 @@ import io.vertx.core.json.JsonObject;
 import io.vertx.core.logging.Logger;
 import io.vertx.core.logging.LoggerFactory;
 import org.entcore.common.mongodb.MongoDbResult;
+import org.entcore.common.storage.Storage;
 import org.entcore.common.user.UserInfos;
 
 import java.util.*;
@@ -47,8 +51,60 @@ public class DefaultPunishmentService implements PunishmentService {
     private final UserService userService = new DefaultUserService();
 
 
+    /** Retire du stockage les fichiers joints orphelins ; sans stockage (services de lecture seule), rien n'est retiré. */
+    private final PunishmentAttachmentCleaner attachmentCleaner;
+
     public DefaultPunishmentService(EventBus eb) {
+        this(eb, null);
+    }
+
+    public DefaultPunishmentService(EventBus eb, Storage storage) {
         this.punishmentHelper = new PunishmentHelper(eb);
+        this.attachmentCleaner = new PunishmentAttachmentCleaner(storage, this::countAttachmentReferences);
+    }
+
+    /** Nombre de punitions qui référencent encore ce fichier joint. */
+    private Future<Long> countAttachmentReferences(String fileId) {
+        Promise<Long> promise = Promise.promise();
+        JsonObject query = new JsonObject().put(Field.FIELDS + "." + PunishmentAttachmentHelper.ATTACHMENTS + "." + Field.ID, fileId);
+        punishmentHelper.countPunishments(punishment.getTable(), query, count -> {
+            if (count.failed()) promise.fail(count.cause());
+            else promise.complete(count.result());
+        });
+        return promise.future();
+    }
+
+    /**
+     * Refuse (message en français) un devoir supplémentaire dont les fichiers joints dépassent les limites.
+     * Exemple : 4 fichiers -> refusé ; les autres catégories ne sont pas concernées.
+     */
+    private Future<Void> checkAttachments(PunishmentCategory category, JsonObject body) {
+        if (!PunishmentCategory.DUTY.equals(category.getLabel())) return Future.succeededFuture();
+        JsonObject fields = body.getValue(Field.FIELDS) instanceof JsonObject ? body.getJsonObject(Field.FIELDS) : new JsonObject();
+        DutyCategory duty = new DutyCategory();
+        PunishmentCategory.formatFromBody(duty, fields);
+        String error = duty.attachmentsError();
+        return error == null ? Future.<Void>succeededFuture() : Future.<Void>failedFuture(new InvalidPunishmentException(error));
+    }
+
+    /** Fichiers joints actuellement enregistrés pour ces punitions (avant une modification). */
+    private Future<Set<String>> currentAttachmentIds(List<String> punishmentIds) {
+        Promise<Set<String>> promise = Promise.promise();
+        if (punishmentIds.isEmpty()) return Future.succeededFuture(new HashSet<>());
+        JsonObject query = new JsonObject().put(Field._ID, new JsonObject().put(MongoField.$IN, new JsonArray(punishmentIds)));
+        MongoDb.getInstance().find(punishment.getTable(), query, message -> {
+            Either<String, JsonArray> result = MongoDbResult.validResults(message);
+            if (result.isLeft()) {
+                promise.fail(result.left().getValue());
+                return;
+            }
+            Set<String> ids = new HashSet<>();
+            for (Object item : result.right().getValue()) {
+                ids.addAll(PunishmentAttachmentHelper.ids(((JsonObject) item).getJsonObject(Field.FIELDS)));
+            }
+            promise.complete(ids);
+        });
+        return promise.future();
     }
 
     @Override
@@ -67,6 +123,7 @@ public class DefaultPunishmentService implements PunishmentService {
         Long typeId = body.getLong(Field.TYPEID);
         PunishmentCategory.getSpecifiedCategoryFromType(structureId, typeId)
                 .compose(category -> checkSuspension(category, body, structureId, typeId).map(category))
+                .compose(category -> checkAttachments(category, body).map(category))
                 .onFailure(error -> {
                     if (error instanceof InvalidPunishmentException) {
                         handler.handle(Future.failedFuture(error));
@@ -238,6 +295,7 @@ public class DefaultPunishmentService implements PunishmentService {
         Long typeId = body.getLong(Field.TYPEID);
         PunishmentCategory.getSpecifiedCategoryFromType(structureId, typeId)
                 .compose(category -> checkSuspension(category, body, structureId, typeId).map(category))
+                .compose(category -> checkAttachments(category, body).map(category))
                 .onFailure(error -> {
                     if (error instanceof InvalidPunishmentException) {
                         handler.handle(Future.failedFuture(error));
@@ -249,14 +307,25 @@ public class DefaultPunishmentService implements PunishmentService {
                     handler.handle(Future.failedFuture(message));
                 })
                 .onSuccess(category -> {
-                    Future<JsonObject> punishmentsFuture = updatePunishments(user, body, category);
-                    Future<JsonObject> absencesFuture = updateRelatedAbsence(structureId, user, body, category.getLabel());
+                    // Fichiers joints d'avant la modification : ceux qui ne sont plus référencés après seront retirés du stockage.
+                    String punishmentId = body.getString(Field.ID);
+                    Future<Set<String>> previousFiles = PunishmentCategory.DUTY.equals(category.getLabel()) && punishmentId != null
+                            ? currentAttachmentIds(Collections.singletonList(punishmentId))
+                            : Future.succeededFuture(new HashSet<>());
 
-                    Future.all(Arrays.asList(punishmentsFuture, absencesFuture))
-                            .onFailure(error -> handler.handle(Future.failedFuture(error.getMessage())))
-                            .onSuccess(result -> handler.handle(Future.succeededFuture(
-                                    punishmentsFuture.result().getJsonArray(Field.ALL, new JsonArray())
-                            )));
+                    previousFiles.recover(error -> Future.succeededFuture(new HashSet<>())).onSuccess(previous -> {
+                        Future<JsonObject> punishmentsFuture = updatePunishments(user, body, category);
+                        Future<JsonObject> absencesFuture = updateRelatedAbsence(structureId, user, body, category.getLabel());
+
+                        Future.all(Arrays.asList(punishmentsFuture, absencesFuture))
+                                .onFailure(error -> handler.handle(Future.failedFuture(error.getMessage())))
+                                .onSuccess(result -> {
+                                    attachmentCleaner.removeUnreferenced(previous);
+                                    handler.handle(Future.succeededFuture(
+                                            punishmentsFuture.result().getJsonArray(Field.ALL, new JsonArray())
+                                    ));
+                                });
+                    });
                 });
     }
 
@@ -800,6 +869,12 @@ public class DefaultPunishmentService implements PunishmentService {
 
         Future<JsonObject> punishmentFuture = deletePunishment(punishmentIds);
         Future<JsonObject> absenceFuture = deleteRelatedAbsence(deletePunishments, structureId);
+
+        Set<String> attachmentIds = new HashSet<>();
+        deletePunishments.forEach(deleted -> attachmentIds.addAll(PunishmentAttachmentHelper.ids(deleted.getFields())));
+
+        // Fichiers joints : retirés seulement si plus aucune punition (d'un autre élève) ne les référence.
+        punishmentFuture.onSuccess(deleted -> attachmentCleaner.removeUnreferenced(attachmentIds));
 
         Future.all(Arrays.asList(punishmentFuture, absenceFuture)).onSuccess(event -> {
                     StatisticsPresences.getInstance().postStatisticsUsers(structureId, statisticsUserList);

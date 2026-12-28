@@ -13,6 +13,8 @@ import io.vertx.core.eventbus.EventBus;
 import org.entcore.common.http.BaseServer;
 import org.entcore.common.neo4j.Neo4j;
 import org.entcore.common.sql.Sql;
+import org.entcore.common.storage.Storage;
+import org.entcore.common.storage.StorageFactory;
 
 public class Incidents extends BaseServer {
 
@@ -34,13 +36,14 @@ public class Incidents extends BaseServer {
       final Promise<Void> promise = Promise.promise();
       super.start(promise);
       promise.future()
-        .compose(e -> this.init())
+        .compose(e -> StorageFactory.build(vertx, config))
+        .compose(storageFactory -> this.init(storageFactory.getStorage()))
         .onComplete(startPromise);
     }
-    public Future<Void> init() {
+    public Future<Void> init(Storage storage) {
         dbSchema = config.getString("db-schema");
         final EventBus eb = getEventBus(vertx);
-        CommonIncidentsServiceFactory commonIncidentsServiceFactory = new CommonIncidentsServiceFactory(vertx);
+        CommonIncidentsServiceFactory commonIncidentsServiceFactory = new CommonIncidentsServiceFactory(vertx, storage);
 
         DB.getInstance().init(Neo4j.getInstance(), Sql.getInstance(), MongoDb.getInstance());
 
@@ -55,7 +58,7 @@ public class Incidents extends BaseServer {
         addController(new ProtagonistTypeController());
         addController(new SeriousnessController());
         addController(new StudentController(eb));
-        addController(new PunishmentController(commonIncidentsServiceFactory));
+        addController(new PunishmentController(commonIncidentsServiceFactory, storage));
         addController(new PunishmentTypeController());
         addController(new PunishmentCategoryController());
         addController(new EventBusController(eb));

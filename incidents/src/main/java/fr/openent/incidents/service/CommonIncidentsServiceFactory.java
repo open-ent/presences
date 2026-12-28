@@ -6,12 +6,21 @@ import fr.openent.presences.common.service.*;
 import fr.openent.presences.common.service.impl.*;
 import io.vertx.core.*;
 import io.vertx.core.eventbus.*;
+import org.entcore.common.storage.Storage;
 
 public class CommonIncidentsServiceFactory {
     private final Vertx vertx;
 
+    /** Stockage des fichiers joints aux punitions ; null pour les usages sans écriture (ex. export). */
+    private final Storage storage;
+
     public CommonIncidentsServiceFactory(Vertx vertx) {
+        this(vertx, null);
+    }
+
+    public CommonIncidentsServiceFactory(Vertx vertx, Storage storage) {
         this.vertx = vertx;
+        this.storage = storage;
     }
 
     public IncidentsService incidentsService() {
@@ -19,7 +28,7 @@ public class CommonIncidentsServiceFactory {
     }
 
     public PunishmentService punishmentService() {
-        return new DefaultPunishmentService(this.vertx.eventBus());
+        return new DefaultPunishmentService(this.vertx.eventBus(), this.storage);
     }
 
     public GroupService groupService() { return new DefaultGroupService(this.vertx.eventBus()); }
