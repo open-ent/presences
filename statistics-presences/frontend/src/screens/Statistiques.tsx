@@ -1,6 +1,6 @@
 import { useHasWorkflow, useEdificeClient } from '@open-ent/react';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { api, GlobalResponse, MonthlyGraphResponse, MonthlyResponse, Person, WeeklyResponse } from '../api';
@@ -154,6 +154,11 @@ export function Statistiques() {
 
   const rateAvailable = name === 'Global' && settingsQuery.data?.event_recovery_method !== 'HOUR';
   const openPanel = () => { setDraft(filters); };
+  // Le panneau s'ouvre sous la barre de filtres, parfois hors de l'écran : amené à l'écran seulement à l'ouverture
+  // (pas à chaque clic sur un motif).
+  const panelRef = useRef<HTMLDivElement>(null);
+  const panelOpen = Boolean(draft);
+  useEffect(() => { if (panelOpen) panelRef.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }); }, [panelOpen]);
   const applyPanel = () => { if (draft) setFilters(draft); setDraft(null); };
   const exportDisabled = !body || weekly;
 
@@ -203,7 +208,7 @@ export function Statistiques() {
           <input id="sp-end" type="date" className="form-control" value={end} onChange={(e) => setEnd(e.target.value)} />
         </div>
         {display === 'TABLE' && (
-          <button type="button" className="btn btn-outline-primary" data-open-filters disabled={!filters} onClick={openPanel}>
+          <button type="button" className="btn btn-primary" data-open-filters aria-expanded={Boolean(draft)} disabled={!filters} onClick={() => (draft ? setDraft(null) : openPanel())}>
             {t('statistics.parameters', { defaultValue: 'Paramètres' })}
           </button>
         )}
@@ -249,10 +254,12 @@ export function Statistiques() {
       )}
 
       {draft && (
+        <div ref={panelRef}>
         <FilterPanel
           filters={draft} onChange={setDraft} allowedTypes={indicatorTypes(name, oneD === true)} reasons={reasons} punishmentTypes={punishmentTypes}
           showThresholds={name !== 'Weekly'} showHourDetail={name !== 'Weekly'} onApply={applyPanel} onCancel={() => setDraft(null)}
         />
+        </div>
       )}
 
       {ready && referenceMissing && (
