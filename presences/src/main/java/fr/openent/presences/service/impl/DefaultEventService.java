@@ -872,6 +872,12 @@ public class DefaultEventService extends DBService implements EventService {
             } else {
                 Boolean regularized = result.right().getValue().getList().get(0) instanceof JsonObject ?
                         result.right().getValue().getJsonObject(0).getBoolean(Field.COUNSELLOR_REGULARISATION, null) : null;
+                if (eventBody.getString(Field.STUDENT_ID) == null || eventBody.getString(Field.STRUCTURE_ID) == null) {
+                    // Élève ou établissement non déterminable (ex. évènements de deux élèves, corps sans student_id) : motif posé
+                    // sur les évènements, aucune absence correspondante créée ni modifiée.
+                    handler.handle(new Either.Right<>(new JsonObject().put(Field.STATUS, Field.OK)));
+                    return;
+                }
                 editCorrespondingAbsences(absenceEvent, user, eventBody.getString(Field.STUDENT_ID), eventBody.getString(Field.STRUCTURE_ID),
                         regularized, eventBody.getInteger(Field.REASONID), handler);
             }
@@ -1742,6 +1748,112 @@ public class DefaultEventService extends DBService implements EventService {
                     } else {
                         JsonObject row = res.right().getValue();
                         promise.complete(row.getLong("total", 0L).equals(row.getLong("permis", 0L)));
+                    }
+                }));
+        return promise.future();
+    }
+
+    /**
+     * Requête : parmi eventIds, total d'évènements existants et nombre de ceux de l'élève dans le registre de l'établissement.
+     * Exemple : évènements 7 (élève E1, établissement A) et 8 (élève E2, établissement A), élève E1, établissement A → total 2, permis 1.
+     */
+    public static JsonObject eleveStatement(java.util.List<Long> eventIds, String studentId, String structureId) {
+        String query = "SELECT COUNT(*) AS total, COUNT(*) FILTER (WHERE e.student_id = ? AND r.structure_id = ?) AS permis FROM " +
+                Presences.dbSchema + ".event as e INNER JOIN " + Presences.dbSchema + ".register as r ON (r.id = e.register_id)" +
+                " WHERE e.id IN " + Sql.listPrepared(eventIds);
+        JsonArray params = new JsonArray().add(studentId).add(structureId);
+        eventIds.forEach(params::add);
+        return new JsonObject().put("statement", query).put("values", params);
+    }
+
+    @Override
+    public Future<Boolean> evenementsDeLEleveDansEtablissement(java.util.List<Long> eventIds, String studentId, String structureId) {
+        if (eventIds.isEmpty()) {
+            return Future.succeededFuture(true);
+        }
+        Promise<Boolean> promise = Promise.promise();
+        JsonObject statement = eleveStatement(eventIds, studentId, structureId);
+        Sql.getInstance().prepared(statement.getString("statement"), statement.getJsonArray("values"),
+                SqlResult.validUniqueResultHandler(res -> {
+                    if (res.isLeft()) {
+                        LOGGER.error("[Presences@DefaultEventService] Failed to check events student and structure");
+                        promise.fail(res.left().getValue());
+                    } else {
+                        JsonObject row = res.right().getValue();
+                        promise.complete(row.getLong("total", 0L).equals(row.getLong("permis", 0L)));
+                    }
+                }));
+        return promise.future();
+    }
+
+    /**
+     * Requête : couples (élève, établissement du registre) distincts des évènements eventIds.
+     * Exemple : évènements 7 et 8 de l'élève E1 dans le registre de A → une ligne (E1, A).
+     */
+    public static JsonObject eleveEtEtablissementStatement(java.util.List<Long> eventIds) {
+        String query = "SELECT DISTINCT e.student_id, r.structure_id FROM " + Presences.dbSchema + ".event as e INNER JOIN " +
+                Presences.dbSchema + ".register as r ON (r.id = e.register_id) WHERE e.id IN " + Sql.listPrepared(eventIds);
+        JsonArray params = new JsonArray();
+        eventIds.forEach(params::add);
+        return new JsonObject().put("statement", query).put("values", params);
+    }
+
+    @Override
+    public Future<JsonObject> elevesEtEtablissementsDesEvenements(java.util.List<Long> eventIds) {
+        JsonObject vide = new JsonObject().put("students", new JsonArray()).put("structures", new JsonArray());
+        if (eventIds.isEmpty()) {
+            return Future.succeededFuture(vide);
+        }
+        Promise<JsonObject> promise = Promise.promise();
+        JsonObject statement = eleveEtEtablissementStatement(eventIds);
+        Sql.getInstance().prepared(statement.getString("statement"), statement.getJsonArray("values"),
+                SqlResult.validResultHandler(res -> {
+                    if (res.isLeft()) {
+                        LOGGER.error("[Presences@DefaultEventService] Failed to read events student and structure");
+                        promise.fail(res.left().getValue());
+                        return;
+                    }
+                    JsonArray students = new JsonArray();
+                    JsonArray structures = new JsonArray();
+                    for (Object o : res.right().getValue()) {
+                        JsonObject row = (JsonObject) o;
+                        if (row.getString("student_id") != null && !students.contains(row.getString("student_id"))) {
+                            students.add(row.getString("student_id"));
+                        }
+                        if (row.getString("structure_id") != null && !structures.contains(row.getString("structure_id"))) {
+                            structures.add(row.getString("structure_id"));
+                        }
+                    }
+                    promise.complete(new JsonObject().put("students", students).put("structures", structures));
+                }));
+        return promise.future();
+    }
+
+    /**
+     * Requête : nombre d'évènements (distincts) parmi eventIds dont le registre est de l'établissement du type d'action.
+     * Exemple : type 3 (établissement F), évènements 7 (registre de F) et 8 (registre de A) → 1.
+     */
+    public static JsonObject actionStatement(Long actionId, java.util.List<Long> eventIds) {
+        String query = "SELECT COUNT(*) AS permis FROM " + Presences.dbSchema + ".event as e INNER JOIN " + Presences.dbSchema +
+                ".register as r ON (r.id = e.register_id) INNER JOIN " + Presences.dbSchema +
+                ".actions as a ON (a.id = ? AND a.structure_id = r.structure_id) WHERE e.id IN " + Sql.listPrepared(eventIds);
+        JsonArray params = new JsonArray().add(actionId);
+        eventIds.forEach(params::add);
+        return new JsonObject().put("statement", query).put("values", params);
+    }
+
+    @Override
+    public Future<Boolean> actionDansEtablissementDesEvenements(Long actionId, java.util.List<Long> eventIds) {
+        java.util.List<Long> distincts = eventIds.stream().distinct().collect(Collectors.toList());
+        Promise<Boolean> promise = Promise.promise();
+        JsonObject statement = actionStatement(actionId, distincts);
+        Sql.getInstance().prepared(statement.getString("statement"), statement.getJsonArray("values"),
+                SqlResult.validUniqueResultHandler(res -> {
+                    if (res.isLeft()) {
+                        LOGGER.error("[Presences@DefaultEventService] Failed to check action structure");
+                        promise.fail(res.left().getValue());
+                    } else {
+                        promise.complete(res.right().getValue().getLong("permis", 0L).equals((long) distincts.size()));
                     }
                 }));
         return promise.future();

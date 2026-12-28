@@ -1,0 +1,74 @@
+package fr.openent.presences.helper;
+
+import fr.openent.presences.common.helper.WorkflowHelper;
+import fr.wseduc.webutils.http.Renders;
+import io.vertx.core.Future;
+import io.vertx.core.Handler;
+import io.vertx.core.eventbus.EventBus;
+import io.vertx.core.http.HttpServerRequest;
+import io.vertx.core.json.JsonArray;
+import org.entcore.common.user.UserInfos;
+import org.entcore.common.user.UserUtils;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.function.Function;
+
+/**
+ * Cloisonnement des écritures sur des absences ou des types d'action désignés par identifiant : seuls ceux des établissements de
+ * l'usager sont modifiables. Exemple : usager de A, absence 7 de F → refus (401) ; super-administrateur → accepté sans requête.
+ */
+public final class EcrituresEtablissementHelper {
+    private EcrituresEtablissementHelper() { }
+
+    /** Établissements permis : null pour le super-administrateur (aucune limite), sinon ceux de l'usager (liste vide si aucun). */
+    public static List<String> perimetre(UserInfos user) {
+        if (WorkflowHelper.isSuperAdmin(user)) {
+            return null;
+        }
+        return user.getStructures() == null ? Collections.<String>emptyList() : user.getStructures();
+    }
+
+    /**
+     * Charge l'usager, interroge verif avec son périmètre puis appelle suite ; sinon répond 401 avec le message refus
+     * (usager null refusé ; échec du contrôle : 500).
+     */
+    public static void controler(EventBus eb, HttpServerRequest request, String refus,
+                                 Function<List<String>, Future<Boolean>> verif, Handler<UserInfos> suite) {
+        UserUtils.getUserInfos(eb, request, user -> {
+            Future<Boolean> verdict = user == null ? Future.succeededFuture(false) : verif.apply(perimetre(user));
+            verdict.onSuccess(ok -> {
+                        if (Boolean.TRUE.equals(ok)) {
+                            suite.handle(user);
+                        } else {
+                            Renders.unauthorized(request, refus);
+                        }
+                    })
+                    .onFailure(err -> Renders.renderError(request));
+        });
+    }
+
+    /**
+     * Identifiants numériques d'un tableau JSON ; null si le tableau est absent, vide ou contient autre chose qu'un nombre.
+     * Exemple : [7, 8] → [7, 8] ; ["7"] ou [] → null.
+     */
+    public static List<Long> idsNumeriques(Object brut) {
+        if (!(brut instanceof JsonArray) || ((JsonArray) brut).isEmpty()) {
+            return null;
+        }
+        List<Long> ids = new ArrayList<>();
+        for (Object o : (JsonArray) brut) {
+            if (!(o instanceof Number)) {
+                return null;
+            }
+            ids.add(((Number) o).longValue());
+        }
+        return ids;
+    }
+
+    /** Identifiant numérique d'un paramètre de chemin ou de requête ; null si absent ou non numérique. Exemple : "7" → 7 ; "abc" → null. */
+    public static Long idNumerique(String brut) {
+        return brut != null && brut.matches("\\d{1,18}") ? Long.valueOf(brut) : null;
+    }
+}

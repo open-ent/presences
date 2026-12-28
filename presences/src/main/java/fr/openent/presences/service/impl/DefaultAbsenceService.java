@@ -1032,6 +1032,41 @@ public class DefaultAbsenceService extends DBService implements AbsenceService {
         sql.prepared(query, params, SqlResult.validUniqueResultHandler(handler));
     }
 
+    /**
+     * Requête de périmètre d'écriture : nombre d'absences existantes parmi absenceIds (total) et nombre de celles d'un des
+     * établissements (permis). structureIds vide : permis = 0. Exemple : absences 7 (de F) et 8 (de A), structureIds = [A] →
+     * total 2, permis 1.
+     */
+    public static JsonObject perimetreStatement(List<Long> absenceIds, List<String> structureIds) {
+        JsonArray params = new JsonArray();
+        String filtre = structureIds.isEmpty() ? "FALSE" : "structure_id IN " + Sql.listPrepared(structureIds);
+        structureIds.forEach(params::add);
+        String query = "SELECT COUNT(*) AS total, COUNT(*) FILTER (WHERE " + filtre + ") AS permis FROM " + Presences.dbSchema +
+                ".absence WHERE id IN " + Sql.listPrepared(absenceIds);
+        absenceIds.forEach(params::add);
+        return new JsonObject().put("statement", query).put("values", params);
+    }
+
+    @Override
+    public Future<Boolean> absencesDansEtablissements(List<Long> absenceIds, List<String> structureIds) {
+        if (structureIds == null || absenceIds.isEmpty()) {
+            return Future.succeededFuture(true);
+        }
+        Promise<Boolean> promise = Promise.promise();
+        JsonObject statement = perimetreStatement(absenceIds, structureIds);
+        Sql.getInstance().prepared(statement.getString("statement"), statement.getJsonArray("values"),
+                SqlResult.validUniqueResultHandler(res -> {
+                    if (res.isLeft()) {
+                        LOGGER.error("[Presences@DefaultAbsenceService] Failed to check absences structures");
+                        promise.fail(res.left().getValue());
+                    } else {
+                        JsonObject row = res.right().getValue();
+                        promise.complete(row.getLong("total", 0L).equals(row.getLong("permis", 0L)));
+                    }
+                }));
+        return promise.future();
+    }
+
     @Override
     public void delete(Integer absenceId, Handler<Either<String, JsonObject>> handler) {
         String query = "SELECT * FROM " + Presences.dbSchema + ".absence WHERE id = " + absenceId;

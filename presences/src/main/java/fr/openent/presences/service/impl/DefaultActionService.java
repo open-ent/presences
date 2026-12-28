@@ -99,6 +99,40 @@ public class DefaultActionService implements ActionService {
         Sql.getInstance().raw(query, SqlResult.validUniqueResultHandler(handler));
     }
 
+    /**
+     * Requête de périmètre : nombre de types d'action existants parmi actionIds (total) et nombre de ceux d'un des établissements
+     * (permis). structureIds vide : permis = 0. Exemple : types 3 (de F) et 4 (de A), structureIds = [A] → total 2, permis 1.
+     */
+    public static JsonObject perimetreStatement(List<Long> actionIds, List<String> structureIds) {
+        JsonArray params = new JsonArray();
+        String filtre = structureIds.isEmpty() ? "FALSE" : "structure_id IN " + Sql.listPrepared(structureIds);
+        structureIds.forEach(params::add);
+        String query = "SELECT COUNT(*) AS total, COUNT(*) FILTER (WHERE " + filtre + ") AS permis FROM " + Presences.dbSchema +
+                ".actions WHERE id IN " + Sql.listPrepared(actionIds);
+        actionIds.forEach(params::add);
+        return new JsonObject().put("statement", query).put("values", params);
+    }
+
+    @Override
+    public Future<Boolean> actionsDansEtablissements(List<Long> actionIds, List<String> structureIds) {
+        if (structureIds == null || actionIds.isEmpty()) {
+            return Future.succeededFuture(true);
+        }
+        Promise<Boolean> promise = Promise.promise();
+        JsonObject statement = perimetreStatement(actionIds, structureIds);
+        Sql.getInstance().prepared(statement.getString("statement"), statement.getJsonArray("values"),
+                SqlResult.validUniqueResultHandler(res -> {
+                    if (res.isLeft()) {
+                        LOGGER.error("[Presences@DefaultActionService] Failed to check actions structures");
+                        promise.fail(res.left().getValue());
+                    } else {
+                        JsonObject row = res.right().getValue();
+                        promise.complete(row.getLong("total", 0L).equals(row.getLong("permis", 0L)));
+                    }
+                }));
+        return promise.future();
+    }
+
     @Override
     public void getLastAbbreviations(List<Integer> events, Handler<Either<String, JsonArray>> handler) {
         if (events.isEmpty()) {

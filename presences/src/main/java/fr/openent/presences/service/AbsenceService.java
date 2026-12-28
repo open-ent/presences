@@ -152,6 +152,16 @@ public interface AbsenceService {
     void followAbsence(JsonArray absenceIds, Boolean followed, Handler<Either<String, JsonObject>> handler);
 
     /**
+     * Vrai si toutes les absences EXISTANTES parmi absenceIds sont d'un des établissements indiqués (absence.structure_id) ; un
+     * identifiant inexistant ne compte pas. structureIds null = aucune limite (super-administrateur).
+     * Exemple : absence 7 de l'établissement F, structureIds = [A] → faux.
+     *
+     * @param absenceIds   identifiants d'absences visés par une écriture
+     * @param structureIds établissements de l'usager
+     */
+    Future<Boolean> absencesDansEtablissements(List<Long> absenceIds, List<String> structureIds);
+
+    /**
      * delete absence
      *
      * @param absenceId absence identifier used to delete absence

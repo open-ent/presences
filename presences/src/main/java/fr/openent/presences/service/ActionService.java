@@ -40,6 +40,13 @@ public interface ActionService {
      */
     void delete(Integer actionId, Handler<Either<String, JsonObject>> handler);
 
+    /**
+     * Vrai si tous les types d'action EXISTANTS parmi actionIds sont d'un des établissements indiqués (actions.structure_id) ; un
+     * identifiant inexistant ne compte pas. structureIds null = aucune limite (super-administrateur).
+     * Exemple : type d'action 3 de l'établissement F, structureIds = [A] → faux.
+     */
+    io.vertx.core.Future<Boolean> actionsDansEtablissements(List<Long> actionIds, List<String> structureIds);
+
 
     /**
      * get last action
