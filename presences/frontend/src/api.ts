@@ -954,8 +954,9 @@ export const resetStudentNotebookCount = async (structureId: string, studentId: 
   if (!res.ok) throw new Error(String(res.status));
 };
 
-export const createForgottenNotebook = async (structureId: string, studentId: string, date: string): Promise<void> => {
-  const res = await fetch(`/presences/forgotten/notebook`, { ...base, method: 'POST', headers: mutHeaders(), body: JSON.stringify({ studentId, structureId, date }) });
+/** Déclare un défaut de carnet ; sans type, c'est un carnet oublié (comportement historique). */
+export const createForgottenNotebook = async (structureId: string, studentId: string, date: string, type?: string): Promise<void> => {
+  const res = await fetch(`/presences/forgotten/notebook`, { ...base, method: 'POST', headers: mutHeaders(), body: JSON.stringify({ studentId, structureId, date, ...(type ? { type } : {}) }) });
   if (!res.ok && res.status !== 201) throw new Error(String(res.status));
 };
 

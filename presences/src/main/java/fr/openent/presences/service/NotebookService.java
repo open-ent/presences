@@ -55,6 +55,14 @@ public interface NotebookService {
     void create(JsonObject notebookBody, Handler<Either<String, JsonObject>> handler);
 
     /**
+     * Crée un défaut de carnet en gardant l'agent qui l'a saisi.
+     *
+     * @param notebookBody date, studentId, structureId et, en option, type (FORGOTTEN par défaut)
+     * @param userId       identifiant de l'agent saisisseur (null si inconnu)
+     */
+    void create(JsonObject notebookBody, String userId, Handler<Either<String, JsonObject>> handler);
+
+    /**
      * update a forgotten notebook based on the notebookId param and its body containing date. Format is : YYYY-DD-MM
      *
      * @param notebookId   notebook identifier used to update its notebook

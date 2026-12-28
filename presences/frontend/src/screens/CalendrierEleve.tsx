@@ -1,3 +1,4 @@
+import { isNotebookType, NOTEBOOK_DEFAULT_TYPES, NOTEBOOK_TYPE_LABEL, type NotebookDefaultType } from '../notebookTypes';
 import { useEdificeClient, useHasWorkflow } from '@open-ent/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -46,6 +47,7 @@ export function CalendrierEleve() {
   const [lateReason, setLateReason] = useState('');
   const [lateComment, setLateComment] = useState('');
   const [notebookDate, setNotebookDate] = useState(isoDay(new Date()));
+  const [notebookType, setNotebookType] = useState<NotebookDefaultType>('FORGOTTEN');
 
   const stamp = String(Math.floor(Date.now() / 60000));
   const coursesQuery = useQuery({ queryKey: ['pres', 'cal-courses', structureId, studentId, monday], queryFn: () => api.getCalendarCourses(coursesUrl(structureId, studentId, monday, stamp)), enabled: !!structureId && !!studentId });
@@ -107,7 +109,7 @@ export function CalendrierEleve() {
 
   // Carnet de correspondance oublié : compteur et seuil d'alerte de l'élève.
   const notebookQuery = useQuery({ queryKey: ['pres', 'cal-notebook', structureId, studentId], queryFn: () => api.getStudentNotebookCount(structureId, studentId), enabled: !!structureId && !!studentId && canNotebook });
-  const notebookMut = useMutation({ mutationFn: () => api.createForgottenNotebook(structureId, studentId, notebookDate), onSuccess: () => qc.invalidateQueries({ queryKey: ['pres', 'cal-notebook'] }) });
+  const notebookMut = useMutation({ mutationFn: () => api.createForgottenNotebook(structureId, studentId, notebookDate, notebookType), onSuccess: () => qc.invalidateQueries({ queryKey: ['pres', 'cal-notebook'] }) });
   const notebookResetMut = useMutation({ mutationFn: () => api.resetStudentNotebookCount(structureId, studentId), onSuccess: () => qc.invalidateQueries({ queryKey: ['pres', 'cal-notebook'] }) });
   const progress = notebookProgress(notebookQuery.data?.count ?? 0, notebookQuery.data?.threshold ?? 0);
 
@@ -317,12 +319,19 @@ export function CalendrierEleve() {
         <section className="border rounded p-16 mt-16" data-notebook aria-label={t('presences.forgotten.notebook', { defaultValue: 'Carnet oublié' })}>
           <h2 style={{ fontSize: 18 }}>{t('presences.forgotten.notebook', { defaultValue: 'Carnet oublié' })}</h2>
           <p className="mb-8">{t('presences.forgotten.notebook.form.recap', { defaultValue: 'Carnets oubliés (seuil avant alerte)' })} : <span data-notebook-count>{notebookQuery.data?.count ?? 0}</span> / {progress.total}{progress.after > 0 && <strong data-notebook-after> + {progress.after}</strong>}</p>
+          <p id="cal-notebook-type-hint" className="text-muted mb-8">{t('presences.forgotten.notebook.type.hint', { defaultValue: "Choisissez ce qui est reproché à l'élève. Exemple : « Signature manquante » quand le carnet est présenté mais que le mot des parents n'est pas signé. Chaque défaut déclaré compte dans le seuil d'alerte ci-dessus, quel que soit son type ; l'agent qui le déclare est enregistré." })}</p>
           <div className="d-flex gap-12 align-items-end flex-wrap">
             <div>
               <label htmlFor="cal-notebook-date" className="form-label">{t('presences.the', { defaultValue: 'Le' })}</label>
               <input id="cal-notebook-date" type="date" className="form-control" value={notebookDate} onChange={(e) => setNotebookDate(e.target.value)} />
             </div>
-            <button type="button" className="btn btn-primary" data-notebook-create disabled={!notebookDate || notebookMut.isPending} onClick={() => notebookMut.mutate()}>{t('presences.forgotten.notebook.declare', { defaultValue: 'Déclarer un carnet oublié' })}</button>
+            <div>
+              <label htmlFor="cal-notebook-type" className="form-label">{t('presences.forgotten.notebook.type', { defaultValue: 'Type de défaut' })}</label>
+              <select id="cal-notebook-type" className="form-control" data-notebook-type value={notebookType} onChange={(e) => isNotebookType(e.target.value) && setNotebookType(e.target.value)} aria-describedby="cal-notebook-type-hint">
+                {NOTEBOOK_DEFAULT_TYPES.map((k) => <option key={k} value={k}>{t(`presences.forgotten.notebook.type.${k}`, { defaultValue: NOTEBOOK_TYPE_LABEL[k] })}</option>)}
+              </select>
+            </div>
+            <button type="button" className="btn btn-primary" data-notebook-create disabled={!notebookDate || notebookMut.isPending} onClick={() => notebookMut.mutate()}>{t('presences.forgotten.notebook.declare', { defaultValue: 'Déclarer le défaut de carnet' })}</button>
             <button type="button" className="btn btn-outline-secondary" data-notebook-reset disabled={(notebookQuery.data?.count ?? 0) === 0 || notebookResetMut.isPending} onClick={() => notebookResetMut.mutate()}>{t('presences.reset', { defaultValue: 'Réinitialiser' })}</button>
           </div>
           {(notebookMut.isError || notebookResetMut.isError) && <div className="alert alert-warning mt-8" role="alert" data-notebook-error>{t('presences.error', { defaultValue: "L'opération a échoué." })}</div>}
