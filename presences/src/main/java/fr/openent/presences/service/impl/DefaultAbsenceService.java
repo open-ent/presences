@@ -1114,6 +1114,29 @@ public class DefaultAbsenceService extends DBService implements AbsenceService {
         return promise.future();
     }
 
+    /** Requête : nombre de motifs de cet identifiant utilisables dans l'établissement (0 ou 1). Exemple : motif 3 de F, établissement A → 0. */
+    public static JsonObject motifEtablissementStatement(Long reasonId, String structureId) {
+        String query = "SELECT COUNT(*) AS permis FROM " + Presences.dbSchema +
+                ".reason WHERE id = ? AND (structure_id = ? OR structure_id = '-1')";
+        return new JsonObject().put("statement", query).put("values", new JsonArray().add(reasonId).add(structureId));
+    }
+
+    @Override
+    public Future<Boolean> motifDeLEtablissement(Long reasonId, String structureId) {
+        Promise<Boolean> promise = Promise.promise();
+        JsonObject statement = motifEtablissementStatement(reasonId, structureId);
+        Sql.getInstance().prepared(statement.getString("statement"), statement.getJsonArray("values"),
+                SqlResult.validUniqueResultHandler(res -> {
+                    if (res.isLeft()) {
+                        LOGGER.error("[Presences@DefaultAbsenceService] Failed to check reason of structure");
+                        promise.fail(res.left().getValue());
+                    } else {
+                        promise.complete(res.right().getValue().getLong("permis", 0L) > 0L);
+                    }
+                }));
+        return promise.future();
+    }
+
     /** Requête : total (0 ou 1) et nombre d'absences de l'élève pour l'identifiant. Exemple : absence 7 de E1, élève E2 → total 1, permis 0. */
     public static JsonObject eleveStatement(Long absenceId, String studentId) {
         String query = "SELECT COUNT(*) AS total, COUNT(*) FILTER (WHERE student_id = ?) AS permis FROM " + Presences.dbSchema +
