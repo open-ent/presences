@@ -1,6 +1,7 @@
 package fr.openent.incidents;
 
 import fr.openent.incidents.controller.*;
+import fr.openent.incidents.helper.AbandonedAttachmentPurger;
 import fr.openent.incidents.service.*;
 import fr.openent.incidents.worker.*;
 import fr.openent.presences.common.export.*;
@@ -64,6 +65,9 @@ public class Incidents extends BaseServer {
         addController(new EventBusController(eb));
         addController(new ConfigController());
         addController(new FakeRight());
+
+        // Purge périodique des fichiers joints déposés puis abandonnés (jamais rattachés à une punition).
+        AbandonedAttachmentPurger.schedule(vertx, config, storage, eb);
 
         return vertx.deployVerticle(IncidentsExportWorker.class, new DeploymentOptions().setConfig(config).setWorker(true)).mapEmpty();
     }

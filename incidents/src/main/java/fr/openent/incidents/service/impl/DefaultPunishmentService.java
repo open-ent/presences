@@ -66,6 +66,12 @@ public class DefaultPunishmentService implements PunishmentService {
 
     /** Nombre de punitions qui référencent encore ce fichier joint. */
     private Future<Long> countAttachmentReferences(String fileId) {
+        return countAttachmentReferences(punishmentHelper, fileId);
+    }
+
+    /** Idem, utilisable hors service (purge périodique des dépôts abandonnés). */
+    public static Future<Long> countAttachmentReferences(PunishmentHelper punishmentHelper, String fileId) {
+        Punishment punishment = new Punishment();
         Promise<Long> promise = Promise.promise();
         JsonObject query = new JsonObject().put(Field.FIELDS + "." + PunishmentAttachmentHelper.ATTACHMENTS + "." + Field.ID, fileId);
         punishmentHelper.countPunishments(punishment.getTable(), query, count -> {

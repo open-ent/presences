@@ -9,8 +9,10 @@ import io.vertx.core.json.JsonArray;
 import io.vertx.core.json.JsonObject;
 import org.entcore.common.mongodb.MongoDbResult;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -22,6 +24,8 @@ import java.util.Map;
 public class PunishmentAttachmentDeposits {
     public static final String TABLE = "presences.punishment_attachment_deposits";
     public static final String USER_ID = "user_id";
+    /** Date du dépôt en millisecondes (epoch). Les anciens dépôts n'en ont pas : la purge les ignore. */
+    public static final String DEPOSITED_AT = "deposited_at";
 
     private PunishmentAttachmentDeposits() {
     }
@@ -29,6 +33,7 @@ public class PunishmentAttachmentDeposits {
     /** Enregistre un dépôt ; échoue si l'écriture en base échoue (le fichier doit alors être retiré par l'appelant). */
     public static Future<Void> register(JsonObject deposit) {
         Promise<Void> promise = Promise.promise();
+        if (!deposit.containsKey(DEPOSITED_AT)) deposit.put(DEPOSITED_AT, System.currentTimeMillis());
         MongoDb.getInstance().save(TABLE, deposit, message -> {
             Either<String, JsonObject> result = MongoDbResult.validResult(message);
             if (result.isLeft()) promise.fail(result.left().getValue());
@@ -53,6 +58,23 @@ public class PunishmentAttachmentDeposits {
                 JsonObject deposit = (JsonObject) item;
                 deposits.put(deposit.getString(Field._ID), deposit);
             }
+            promise.complete(deposits);
+        });
+        return promise.future();
+    }
+
+    /** Dépôts datés d'avant la date limite (epoch ms) ; ceux sans date ne sont jamais retournés. */
+    public static Future<List<JsonObject>> findDepositedBefore(long cutoffMs) {
+        Promise<List<JsonObject>> promise = Promise.promise();
+        JsonObject query = new JsonObject().put(DEPOSITED_AT, new JsonObject().put("$lt", cutoffMs));
+        MongoDb.getInstance().find(TABLE, query, message -> {
+            Either<String, JsonArray> result = MongoDbResult.validResults(message);
+            if (result.isLeft()) {
+                promise.fail(result.left().getValue());
+                return;
+            }
+            List<JsonObject> deposits = new ArrayList<>();
+            for (Object item : result.right().getValue()) deposits.add((JsonObject) item);
             promise.complete(deposits);
         });
         return promise.future();
