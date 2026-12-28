@@ -1,5 +1,6 @@
 package fr.openent.presences.model.Exemption;
 
+import fr.openent.presences.helper.ExemptionAttachmentHelper;
 import io.vertx.core.json.JsonArray;
 import io.vertx.core.json.JsonObject;
 
@@ -32,6 +33,14 @@ public class ExemptionView extends Exemption {
         this.attendance = exemptionView.getBoolean("attendance", false);
         this.is_every_two_weeks = exemptionView.getBoolean("is_every_two_weeks", false);
         this.type = exemptionView.getString("type", null);
+        this.remote_learning = exemptionView.getBoolean("remote_learning", false);
+        if (exemptionView.getString("attachment_id") != null) {
+            this.attachment = new JsonObject()
+                    .put("id", exemptionView.getString("attachment_id"))
+                    .put("name", exemptionView.getString("attachment_name"))
+                    .put("content_type", exemptionView.getString("attachment_content_type"))
+                    .put("size", exemptionView.getValue("attachment_size"));
+        }
         this.subject = exemptionView.getJsonObject("subject", new JsonObject());
         this.student = exemptionView.getJsonObject("student", new JsonObject());
     }
@@ -52,6 +61,8 @@ public class ExemptionView extends Exemption {
                 .put("attendance", this.attendance)
                 .put("is_every_two_weeks", this.is_every_two_weeks)
                 .put("type", this.type)
+                .put("remote_learning", this.remote_learning)
+                .put(ExemptionAttachmentHelper.ATTACHMENT, this.attachment)
                 .put("subject", this.subject)
                 .put("student", this.student);
     }

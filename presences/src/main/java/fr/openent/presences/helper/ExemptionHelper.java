@@ -162,6 +162,18 @@ public class ExemptionHelper {
     }
 
     /**
+     * Ajoute aux valeurs d'une requête les quatre colonnes du document joint (id, nom, type, taille), nulles s'il n'y a pas de document.
+     * Exemple : document {id:"a", name:"x.pdf", content_type:"application/pdf", size:10} -> "a", "x.pdf", "application/pdf", 10.
+     */
+    static void addAttachmentValues(JsonArray values, Exemption exemption) {
+        JsonObject attachment = exemption.getAttachment();
+        values.add(attachment == null ? null : attachment.getString("id"))
+                .add(attachment == null ? null : attachment.getString("name"))
+                .add(attachment == null ? null : attachment.getString("content_type"))
+                .add(attachment == null ? null : attachment.getLong("size"));
+    }
+
+    /**
      * create punctual exemption
      *
      * @param exemptionBody exemption body fetched from client side
@@ -173,19 +185,22 @@ public class ExemptionHelper {
             return;
         }
         StringBuilder query = new StringBuilder("INSERT INTO " + Presences.dbSchema + "." + DATABASE_TABLE +
-                " (structure_id, student_id, subject_id, start_date, end_date, attendance, comment) " +
+                " (structure_id, student_id, subject_id, start_date, end_date, attendance, comment, remote_learning, " +
+                "attachment_id, attachment_name, attachment_content_type, attachment_size) " +
                 " VALUES ");
         JsonArray values = new JsonArray();
 
         for (String student_id : exemptionBody.getListStudentId()) {
-            query.append("( ?, ?, ?, ?, ?, ?, ?),");
+            query.append("( ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?),");
             values.add(exemptionBody.getStructureId())
                     .add(student_id)
                     .add(exemptionBody.getSubjectId())
                     .add(exemptionBody.getStartDate())
                     .add(exemptionBody.getEndDate())
                     .add(exemptionBody.getAttendance())
-                    .add(exemptionBody.getComment());
+                    .add(exemptionBody.getComment())
+                    .add(exemptionBody.isRemoteLearning());
+            addAttachmentValues(values, exemptionBody);
         }
         query = new StringBuilder(query.substring(0, query.length() - 1) + " RETURNING * ;");
 
@@ -204,13 +219,14 @@ public class ExemptionHelper {
             return;
         }
         StringBuilder query = new StringBuilder("INSERT INTO " + Presences.dbSchema + "." + DATABASE_TABLE_RECURSIVE +
-                " (structure_id, student_id , start_date, end_date, day_of_week, comment, is_every_two_weeks, attendance) " +
+                " (structure_id, student_id , start_date, end_date, day_of_week, comment, is_every_two_weeks, attendance, remote_learning, " +
+                "attachment_id, attachment_name, attachment_content_type, attachment_size) " +
                 " VALUES ");
         JsonArray values = new JsonArray();
         for (String student_id : exemptionBody.getListStudentId()) {
             query.append("( ?, ?, ?, ?, ")
                     .append(Sql.arrayPrepared(exemptionBody.getDayOfWeeks()))
-                    .append(", ?, ?, ?),");
+                    .append(", ?, ?, ?, ?, ?, ?, ?, ?),");
             values.add(exemptionBody.getStructureId())
                     .add(student_id)
                     .add(exemptionBody.getStartDateRecursive())
@@ -218,7 +234,9 @@ public class ExemptionHelper {
                     .addAll(new JsonArray(exemptionBody.getDayOfWeeks()))
                     .add(exemptionBody.getComment())
                     .add(exemptionBody.isEveryTwoWeeks())
-                    .add(exemptionBody.getAttendance());
+                    .add(exemptionBody.getAttendance())
+                    .add(exemptionBody.isRemoteLearning());
+            addAttachmentValues(values, exemptionBody);
         }
         query = new StringBuilder(query.substring(0, query.length() - 1) + " RETURNING * ;");
         Sql.getInstance().prepared(query.toString(), values, SqlResult.validResultHandler(asyncResult -> {
@@ -325,8 +343,9 @@ public class ExemptionHelper {
     private JsonObject addExemptionStatementFromRecursive(Exemption exemption, String start_date, String end_date,
                                                           Integer exemption_recursive_id) {
         String query = "INSERT INTO " + Presences.dbSchema + "." + DATABASE_TABLE +
-                " (structure_id, student_id, subject_id, start_date, end_date, attendance, comment, recursive_id)" +
-                " VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
+                " (structure_id, student_id, subject_id, start_date, end_date, attendance, comment, remote_learning, " +
+                "attachment_id, attachment_name, attachment_content_type, attachment_size, recursive_id)" +
+                " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
 
         JsonArray values = new JsonArray().add(exemption.getStructureId());
         if (exemption instanceof ExemptionView) {
@@ -338,7 +357,9 @@ public class ExemptionHelper {
                 .add(start_date)
                 .add(end_date)
                 .add(exemption.getAttendance())
-                .add(exemption.getComment());
+                .add(exemption.getComment())
+                .add(exemption.isRemoteLearning());
+        addAttachmentValues(values, exemption);
         if (exemption instanceof ExemptionView) {
             values.add(((ExemptionView) exemption).getExemptionRecursiveId());
         } else if (exemption instanceof ExemptionBody) {
@@ -361,7 +382,8 @@ public class ExemptionHelper {
     public void updatePunctualExemption(Integer exemption_id, ExemptionBody exemptionBody,
                                         Handler<Either<String, JsonObject>> handler) {
         String query = "UPDATE " + Presences.dbSchema + "." + DATABASE_TABLE +
-                " SET structure_id = ?, student_id = ?, subject_id = ?, start_date = ?, end_date = ?, attendance = ?, comment = ? " +
+                " SET structure_id = ?, student_id = ?, subject_id = ?, start_date = ?, end_date = ?, attendance = ?, comment = ?, " +
+                "remote_learning = ?, attachment_id = ?, attachment_name = ?, attachment_content_type = ?, attachment_size = ? " +
                 " WHERE id = ?";
         JsonArray values = new JsonArray()
                 .add(exemptionBody.getStructureId())
@@ -371,7 +393,9 @@ public class ExemptionHelper {
                 .add(exemptionBody.getEndDate())
                 .add(exemptionBody.getAttendance())
                 .add(exemptionBody.getComment())
-                .add(exemption_id);
+                .add(exemptionBody.isRemoteLearning());
+        addAttachmentValues(values, exemptionBody);
+        values.add(exemption_id);
 
         query += " RETURNING * ;";
         Sql.getInstance().prepared(query, values, SqlResult.validUniqueResultHandler(handler));
@@ -419,6 +443,7 @@ public class ExemptionHelper {
     private JsonObject updateRecursiveExemptionStatement(Integer exemption_recursive_id, ExemptionBody exemptionBody) {
         String query = "UPDATE " + Presences.dbSchema + "." + DATABASE_TABLE_RECURSIVE +
                 " SET structure_id = ?, student_id = ?, start_date = ?, end_date = ?, attendance = ?, comment = ?, " +
+                " remote_learning = ?, attachment_id = ?, attachment_name = ?, attachment_content_type = ?, attachment_size = ?, " +
                 " is_every_two_weeks = ?, day_of_week = " + Sql.arrayPrepared(exemptionBody.getDayOfWeeks()) +
                 " WHERE id = ?";
         JsonArray values = new JsonArray()
@@ -428,7 +453,9 @@ public class ExemptionHelper {
                 .add(exemptionBody.getEndDateRecursive())
                 .add(exemptionBody.getAttendance())
                 .add(exemptionBody.getComment())
-                .add(exemptionBody.isEveryTwoWeeks())
+                .add(exemptionBody.isRemoteLearning());
+        addAttachmentValues(values, exemptionBody);
+        values.add(exemptionBody.isEveryTwoWeeks())
                 .addAll(new JsonArray(exemptionBody.getDayOfWeeks()))
                 .add(exemption_recursive_id);
 

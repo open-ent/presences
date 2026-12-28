@@ -26,6 +26,15 @@
     },
     "comment": {
       "type": "string"
+    },
+    "remote_learning": {
+      "type": "boolean"
+    },
+    "attachment": {
+      "type": [
+        "object",
+        "null"
+      ]
     }
   },
   "required": [

@@ -12,6 +12,8 @@ import {
   canNotify,
   EVENT,
   eventOf,
+  exemptionDocuments,
+  followsRemotely,
   groupStudents,
   historyClass,
   isCurrentSlot,
@@ -27,6 +29,7 @@ import {
   withTime,
   registerSheetUrl,
 } from '../register';
+import { exemptionAttachmentUrl } from '../exemptions';
 import { heure, todayIso, visibleByLabel } from '../utils';
 import { useMultipleSlot } from '../multipleSlot';
 import { useStructure } from '../structure';
@@ -386,11 +389,17 @@ export function Registre() {
                     const showRemark = remarkOpen.has(s.id) || !!remark;
                     const btn = (on: boolean, color: string) => `btn btn-sm ${on ? (color === 'warning' ? BTN_WARNING : `btn-${color}`) : 'btn-outline-secondary'}`;
                     return (
-                      <li key={s.id} className="py-8 border-bottom" data-student={s.id}>
+                      <li key={s.id} className={`py-8 border-bottom${s.exempted ? ' px-8 bg-info bg-opacity-10 border-start border-info border-4' : ''}`} data-student={s.id} data-exempted={s.exempted ? 'true' : undefined}>
                         <div className="d-flex justify-content-between align-items-center flex-wrap gap-8">
                           <span>
                             <button type="button" className="btn btn-link p-0" aria-expanded={panel === s.id} onClick={() => setPanel(panel === s.id ? null : s.id)} data-open-panel={s.id}>{s.name}</button>
                             {s.exempted && <span className="badge bg-info ms-8">{t('presences.registre.exempted', { defaultValue: 'Dispensé(e)' })}</span>}
+                            {s.exempted && followsRemotely(s, register.subject_id) && <span className="badge bg-info ms-8" data-remote-badge>{t('presences.registre.remote', { defaultValue: 'Suit le cours à distance' })}</span>}
+                            {s.exempted && exemptionDocuments(s, register.subject_id).map((d) => (
+                              <a key={d.id} className="ms-8" href={exemptionAttachmentUrl(d.id)} target="_blank" rel="noreferrer" data-exemption-document={d.id}>
+                                {t('presences.registre.exemption.document', { defaultValue: 'Document de dispense' })} : {d.name}
+                              </a>
+                            ))}
                             {s.last_course_absent && <span className="badge bg-warning text-dark ms-8">{t('presences.registre.last.absent', { defaultValue: 'Absent au cours précédent' })}</span>}
                           </span>
                           <span className="d-flex gap-4 flex-wrap">

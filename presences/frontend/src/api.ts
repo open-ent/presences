@@ -452,7 +452,7 @@ import type { RegistryStudent } from './registry';
 export const getRegistry = async (url: string): Promise<RegistryStudent[]> => json<RegistryStudent[]>(await fetch(url, base)).then((a) => a ?? []);
 
 // ── Dispenses (liste complète, création, modification, suppression) ─────────────
-import type { ExemptionForm, RawExemption } from './exemptions';
+import type { ExemptionAttachment, ExemptionForm, RawExemption } from './exemptions';
 import { exemptionBody, exemptionDeleteUrl, exemptionEditUrl } from './exemptions';
 
 export interface ExemptionsPage { page: number; pageCount: number; values: RawExemption[] }
@@ -468,6 +468,19 @@ export const saveExemption = async (form: ExemptionForm): Promise<void> => {
   const url = form.editing ? exemptionEditUrl(form.editing) : '/presences/exemptions';
   const res = await fetch(url, { ...base, method: form.editing ? 'PUT' : 'POST', headers: mutHeaders(), body: JSON.stringify(exemptionBody(form)) });
   if (!res.ok) throw new Error(String(res.status));
+};
+
+/**
+ * Dépose le document d'une dispense (POST /presences/exemptions/attachments) et renvoie sa description. Le serveur ne l'accepte dans
+ * une dispense que s'il a été déposé ici. Exemple : certificat-medical.pdf de 200 Ko → { id, name: 'certificat-medical.pdf', size: 204800, … }.
+ */
+export const uploadExemptionAttachment = async (file: File): Promise<ExemptionAttachment> => {
+  const data = new FormData();
+  data.append('file', file);
+  const res = await fetch('/presences/exemptions/attachments', { ...base, method: 'POST', headers: xsrfHeader(), body: data });
+  if (!res.ok) throw new Error(`Le document « ${file.name} » n'a pas pu être enregistré (10 Mo au plus).`);
+  const saved = await json<{ id: string; name?: string; content_type?: string; size?: number }>(res);
+  return { id: saved.id, name: saved.name ?? file.name, content_type: saved.content_type ?? file.type, size: Number(saved.size ?? file.size) };
 };
 
 /** Supprime une dispense ponctuelle ou récurrente. */
@@ -986,6 +999,6 @@ export const api = {
   getCourseList, notifyCourse, getPresenceList, savePresence, deletePresence, searchStaff, getCalendarCourses, getCalendarAbsences, getCalendarPresences, getCalendarGroupStudents, getStudentClass, updateAbsence, deleteAbsence, getRegistry, getCollectives, getCollective, createCollective, updateCollective, deleteCollective, removeFromCollective, getCollectiveStatuses, searchGlobal, getGroupMembers,
   getPlannedAbsences, getAbsenceMarkers, setAbsenceReason, regularizeAbsences, getAlertSummary, searchAudiences, getAlerts, resetAlerts, getForgottenRegisters, getStatements,
   getStatementsPage, validateStatement, createStatement, getStatementReasons, getEvents, getEventsPage, getEventsFiltered, getTimeSlots, getEventActions, createEventAction, changeEventsReason, regularizeEvents,
-  getExemptions, createExemption, getExemptionsPage, saveExemption, deleteExemption, getSubjects,
+  getExemptions, createExemption, getExemptionsPage, saveExemption, uploadExemptionAttachment, deleteExemption, getSubjects,
   getPresences, getStudentEvents, getChildren,
 };

@@ -25,6 +25,27 @@ export function nextSort(current: Pick<ExemptionFilters, 'order' | 'reverse'>, f
   return { order: field, reverse: current.order === field ? !current.reverse : false };
 }
 
+/** Document joint à une dispense, déjà déposé sur le serveur. Exemple : { id: '5f3a', name: 'certificat-medical.pdf', content_type: 'application/pdf', size: 204800 }. */
+export interface ExemptionAttachment { id: string; name: string; content_type?: string; size?: number }
+
+/** Taille maximale du document, contrôlée aussi par le serveur : 10 Mo. */
+export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
+
+/** Taille lisible. Exemples : 512 → « 512 octets » ; 204800 → « 200 Ko » ; 1 572 864 → « 1,5 Mo ». */
+export function formatSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} octet${bytes > 1 ? 's' : ''}`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} Ko`;
+  return `${(Math.round((bytes / (1024 * 1024)) * 10) / 10).toString().replace('.', ',')} Mo`;
+}
+
+/** Message (français) si le fichier choisi est refusé, `null` s'il est accepté. Exemple : un fichier de 12 Mo → « dépasse 10 Mo ». */
+export function attachmentFileError(file: { name: string; size: number }): string | null {
+  return file.size > MAX_ATTACHMENT_BYTES ? `Le document « ${file.name} » dépasse ${formatSize(MAX_ATTACHMENT_BYTES)}.` : null;
+}
+
+/** Adresse d'ouverture du document (réservée au personnel qui a le droit de lire le registre ou les dispenses). */
+export const exemptionAttachmentUrl = (fileId: string): string => `/presences/exemptions/attachments/${encodeURIComponent(fileId)}`;
+
 export interface RawExemption {
   exemption_id?: number | null;
   exemption_recursive_id?: number | null;
@@ -37,6 +58,9 @@ export interface RawExemption {
   attendance?: boolean;
   comment?: string;
   is_every_two_weeks?: boolean;
+  /** L'élève dispensé suit le cours à distance. */
+  remote_learning?: boolean;
+  attachment?: ExemptionAttachment | null;
   day_of_week?: string[];
   subject?: { id?: string; name?: string } | null;
   student?: { id?: string; idEleve?: string; firstName?: string; lastName?: string; classeName?: string; className?: string };
@@ -67,6 +91,10 @@ export interface ExemptionForm {
   startDate: string;
   endDate: string;
   attendance: boolean;
+  /** Enseignement à distance : l'élève dispensé suit le cours à distance. */
+  remoteLearning: boolean;
+  /** Document joint (certificat…), `null` s'il n'y en a pas. */
+  attachment: ExemptionAttachment | null;
   comment: string;
   days: string[];
   everyTwoWeeks: boolean;
@@ -76,7 +104,7 @@ export interface ExemptionForm {
 }
 
 export const emptyExemptionForm = (structureId: string, today: string, defaultSubjectId: string): ExemptionForm => ({
-  mode: 'punctual', structureId, students: [], subjectId: defaultSubjectId, startDate: today, endDate: addDays(today, 7), attendance: false, comment: '', days: [], everyTwoWeeks: false, startHour: '', endHour: '',
+  mode: 'punctual', structureId, students: [], subjectId: defaultSubjectId, startDate: today, endDate: addDays(today, 7), attendance: false, remoteLearning: false, attachment: null, comment: '', days: [], everyTwoWeeks: false, startHour: '', endHour: '',
 });
 
 function addDays(day: string, n: number): string {
@@ -114,6 +142,8 @@ export function formFromExemption(e: RawExemption, structureId: string, slots: S
     startDate: day(e.start_date),
     endDate: day(e.end_date),
     attendance: Boolean(e.attendance),
+    remoteLearning: Boolean(e.remote_learning),
+    attachment: e.attachment ?? null,
     comment: e.comment ?? '',
     days: e.day_of_week ?? [],
     everyTwoWeeks: Boolean(e.is_every_two_weeks),
@@ -140,6 +170,9 @@ export function exemptionBody(f: ExemptionForm): Record<string, unknown> {
     start_date: `${f.startDate} 00:00:00`,
     end_date: `${f.endDate} 23:59:59`,
     attendance: f.attendance,
+    remote_learning: f.remoteLearning,
+    // Sans document : null (à la modification, cela retire le document déjà joint).
+    attachment: f.attachment,
     comment: f.comment,
     student_id: f.editing ? f.editing.studentId : f.students.map((s) => s.id),
   };
