@@ -9,13 +9,16 @@ import java.util.Arrays;
  *     <li>{@link #STATISTICS} : rapport de calcul des indicateurs statistiques</li>
  *     <li>{@link #EVENT_EXPORT} : export CSV des événements (déclenché manuellement)</li>
  *     <li>{@link #MASSMAILING} : notifications d'absence/retard envoyées aux responsables</li>
+ *     <li>{@link #BULLETIN_MAIL} : envoi du bulletin périodique (module Compétences) aux responsables,
+ *     par le circuit du publipostage ; refusé tant que l'établissement ne l'a pas activé</li>
  * </ul>
  */
 public enum NotificationEmailType {
     DAILY_REGISTER,
     STATISTICS,
     EVENT_EXPORT,
-    MASSMAILING;
+    MASSMAILING,
+    BULLETIN_MAIL;
 
     public static boolean isValid(String value) {
         return value != null && Arrays.stream(values()).anyMatch(type -> type.name().equals(value));
