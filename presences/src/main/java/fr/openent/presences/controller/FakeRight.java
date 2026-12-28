@@ -71,6 +71,10 @@ public class FakeRight extends ControllerHelper {
     @SecuredAction(Presences.STUDENT_EVENTS_VIEW)
     public void studentEventsView(HttpServerRequest request) {notImplemented(request);}
 
+    @Get("/rights/remark/acknowledge")
+    @SecuredAction(Presences.REMARK_ACKNOWLEDGE)
+    public void remarkAcknowledge(HttpServerRequest request) {notImplemented(request);}
+
     @Get("/rights/absence/statements/view")
     @SecuredAction(Presences.ABSENCE_STATEMENTS_VIEW)
     public void AbsenceStatementsView(HttpServerRequest request) {notImplemented(request);}
