@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { absenceBlocked, attenders, canNotify, EVENT, eventOf, groupStudents, historyClass, isCurrentSlot, isFutureCourse, nowOnDay, registerSheetUrl, shiftDay, sqlDate, stateKey, summary, timeOf, withTime } from './register';
+import { absenceBlocked, attenders, canNotify, courseExemptions, EVENT, eventOf, exemptionDocuments, followsRemotely, groupStudents, historyClass, isCurrentSlot, isFutureCourse, nowOnDay, registerSheetUrl, shiftDay, sqlDate, stateKey, summary, timeOf, withTime } from './register';
 
 describe('formats de date du registre', () => {
   it('sqlDate normalise le format ISO', () => {
@@ -104,5 +104,29 @@ describe('feuille d\'appel imprimable', () => {
   it('registerSheetUrl sans matière', () => {
     expect(registerSheetUrl(12)).toBe('/presences/registers/12/export/pdf');
     expect(registerSheetUrl(12, '')).toBe('/presences/registers/12/export/pdf');
+  });
+});
+
+describe('dispenses dans le registre (à distance, document)', () => {
+  const doc = { id: 'f1', name: 'certificat.pdf' };
+  const student = (exemptions: Array<Record<string, unknown>>) => ({ id: '1', name: 'A', exempted: exemptions.length > 0, exemptions }) as Parameters<typeof followsRemotely>[0];
+  it('ne retient que les dispenses qui concernent le cours (matière ou récurrente)', () => {
+    const s = student([{ subject_id: 'eps', remote_learning: true }, { subject_id: 'maths' }, { recursive_id: 3 }]);
+    expect(courseExemptions(s, 'eps')).toHaveLength(2);
+    expect(courseExemptions(s, 'maths')).toHaveLength(2);
+    expect(courseExemptions(s, 'fr')).toHaveLength(1);
+  });
+  it('repère l’élève qui suit le cours à distance seulement pour la matière concernée', () => {
+    const s = student([{ subject_id: 'eps', remote_learning: true }]);
+    expect(followsRemotely(s, 'eps')).toBe(true);
+    expect(followsRemotely(s, 'maths')).toBe(false);
+    expect(followsRemotely(student([{ subject_id: 'eps', remote_learning: false }]), 'eps')).toBe(false);
+    expect(followsRemotely(student([]), 'eps')).toBe(false);
+  });
+  it('liste les documents du cours sans doublon', () => {
+    const s = student([{ subject_id: 'eps', attachment: doc }, { recursive_id: 2, attachment: doc }, { subject_id: 'eps', attachment: null }, { subject_id: 'maths', attachment: { id: 'f2', name: 'autre.pdf' } }]);
+    expect(exemptionDocuments(s, 'eps')).toEqual([doc]);
+    expect(exemptionDocuments(s, 'maths')).toHaveLength(2);
+    expect(exemptionDocuments(student([]), 'eps')).toEqual([]);
   });
 });

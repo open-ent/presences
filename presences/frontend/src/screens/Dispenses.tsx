@@ -10,7 +10,7 @@ import { Pager } from '../components/Pager';
 import { QueryErrors } from '../components/QueryErrors';
 import { PickedStudent, StudentSearch } from '../components/StudentSearch';
 import {
-  DAYS, dateRange, daysSummary, defaultSubject, emptyExemptionForm, ExemptionFilters, ExemptionForm, exemptionError, exemptionKey, exemptionParams, formFromExemption,
+  attachmentFileError, DAYS, dateRange, daysSummary, defaultSubject, emptyExemptionForm, exemptionAttachmentUrl, formatSize, ExemptionFilters, ExemptionForm, exemptionError, exemptionKey, exemptionParams, formFromExemption,
   isRecursive, nextSort, RawExemption,
 } from '../exemptions';
 import { useRights } from '../rights';
@@ -48,6 +48,9 @@ export function Dispenses() {
   const [form, setForm] = useState<ExemptionForm | null>(null);
   const [submitted, setSubmitted] = useState(false);
   const [message, setMessage] = useState('');
+  // Dépôt du document : message d'erreur en français (ex. « certificat.pdf dépasse 10 Mo ») ou rien.
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState('');
 
   const filters: ExemptionFilters = { structureId, start, end, studentIds: students.map((s) => s.id), audienceIds: classes.map((c) => c.id), ...sort };
   const exportParams = exemptionParams(filters);
@@ -85,10 +88,26 @@ export function Dispenses() {
     setSearchParams({}, { replace: true });
   }, [linkedStudent, structureId, canManage, subjects.length]);
 
+  const addFile = async (files: FileList | null) => {
+    const file = files?.[0];
+    if (!file) return;
+    setUploadError('');
+    const refused = attachmentFileError(file);
+    if (refused) { setUploadError(refused); return; }
+    setUploading(true);
+    try {
+      const saved = await api.uploadExemptionAttachment(file);
+      setForm((cur) => (cur ? { ...cur, attachment: saved } : cur));
+    } catch (e) {
+      setUploadError(e instanceof Error ? e.message : 'Le dépôt du document a échoué.');
+    } finally {
+      setUploading(false);
+    }
+  };
   const patch = (p: Partial<ExemptionForm>) => setForm((f) => (f ? { ...f, ...p } : f));
   // Les élèves du filtre sont repris dans le formulaire de création (ils restent modifiables).
-  const openCreate = () => { setForm({ ...emptyExemptionForm(structureId, jour(new Date()), defaultSubject(subjects)), students: students.map((s) => ({ id: s.id, name: s.name })) }); setSubmitted(false); setMessage(''); };
-  const openEdit = (e: RawExemption) => { if (canManage) { setForm(formFromExemption(e, structureId, slots)); setSubmitted(false); setMessage(''); } };
+  const openCreate = () => { setUploadError(''); setForm({ ...emptyExemptionForm(structureId, jour(new Date()), defaultSubject(subjects)), students: students.map((s) => ({ id: s.id, name: s.name })) }); setSubmitted(false); setMessage(''); };
+  const openEdit = (e: RawExemption) => { if (canManage) { setUploadError(''); setForm(formFromExemption(e, structureId, slots)); setSubmitted(false); setMessage(''); } };
   const err = form ? exemptionError(form) : null;
   const onSubmit = (e: FormEvent) => { e.preventDefault(); setSubmitted(true); if (!err) saveMut.mutate(); };
   const editedRow = form?.editing ? rows.find((r) => (form.editing!.exemptionId ? r.exemption_id === form.editing!.exemptionId : (r.exemption_recursive_id ?? r.recursive_id) === form.editing!.recursiveId)) : undefined;
@@ -211,6 +230,27 @@ export function Dispenses() {
           )}
           <label className="d-block mb-12"><input type="checkbox" data-attendance checked={form.attendance} onChange={(e) => patch({ attendance: e.target.checked })} /> {t('presences.exemptions.form.attendance', { defaultValue: 'Présence obligatoire' })}</label>
           <div className="mb-12">
+            <label className="d-block"><input type="checkbox" data-remote checked={form.remoteLearning} onChange={(e) => patch({ remoteLearning: e.target.checked })} /> {t('presences.exemptions.form.remote', { defaultValue: 'Enseignement à distance' })}</label>
+            <p className="text-muted m-0" data-remote-help>{t('presences.exemptions.form.remote.help', { defaultValue: "À cocher si l'élève dispensé suit le cours à distance (il reste connecté et travaille). Exemple : élève dispensé de sport après une opération, qui suit le cours en visioconférence. L'enseignant le voit dans la feuille d'appel." })}</p>
+          </div>
+          <div className="mb-12" data-attachment>
+            <label htmlFor="ex-attachment" className="form-label">{t('presences.exemptions.form.attachment', { defaultValue: 'Document joint' })}</label>
+            <input id="ex-attachment" type="file" className="form-control" style={{ maxWidth: 520 }} data-attachment-input disabled={uploading}
+              onChange={(e) => { void addFile(e.target.files); e.target.value = ''; }} />
+            <p className="text-muted m-0" data-attachment-help>{t('presences.exemptions.form.attachment.help', { defaultValue: "Ajoutez le justificatif de la dispense : un seul fichier de 10 Mo au plus. Exemple : le certificat médical en PDF. Seul le personnel qui peut lire la feuille d'appel ou les dispenses de l'établissement pourra l'ouvrir ; il est supprimé avec la dispense." })}</p>
+            {uploading && <p className="text-muted m-0" role="status">{t('presences.exemptions.form.attachment.uploading', { defaultValue: 'Dépôt en cours…' })}</p>}
+            {uploadError && <div className="alert alert-warning mt-8" role="alert" data-attachment-error>{uploadError}</div>}
+            {form.attachment && (
+              <p className="mt-8 mb-0 d-flex gap-8 align-items-center" data-attachment-current>
+                <a href={exemptionAttachmentUrl(form.attachment.id)} target="_blank" rel="noreferrer">{form.attachment.name}</a>
+                {form.attachment.size !== undefined && <span className="text-muted">({formatSize(form.attachment.size)})</span>}
+                <button type="button" className="btn btn-outline-secondary btn-sm" aria-label={`Retirer le document ${form.attachment.name}`} data-attachment-remove onClick={() => patch({ attachment: null })}>
+                  {t('presences.exemptions.form.attachment.remove', { defaultValue: 'Retirer' })}
+                </button>
+              </p>
+            )}
+          </div>
+          <div className="mb-12">
             <label htmlFor="ex-comment" className="form-label">{t('presences.exemptions.comment', { defaultValue: 'Commentaire' })}</label>
             <input id="ex-comment" className="form-control" value={form.comment} placeholder={t('presences.exemptions.form.defautValue.comment', { defaultValue: 'Précisions sur la dispense' })} onChange={(e) => patch({ comment: e.target.value })} />
           </div>
@@ -252,7 +292,15 @@ export function Dispenses() {
                   <td>{e.student?.classeName ?? e.student?.className ?? '—'}</td>
                   <td>{isRecursive(e) ? <span className="badge bg-info" data-recursive-badge>{t('presences.exemptions.recursive', { defaultValue: 'Récurrente' })}</span> : (e.subject?.name ?? '—')}</td>
                   <td>{dateRange(e)}{isRecursive(e) && e.day_of_week?.length ? <div className="text-muted">{daysSummary(e.day_of_week)}{e.is_every_two_weeks ? ' · 1 semaine sur 2' : ''}</div> : null}</td>
-                  <td>{e.comment || '—'}</td>
+                  <td>
+                    {e.comment || '—'}
+                    {e.remote_learning && <div><span className="badge bg-info" data-remote-badge>{t('presences.exemptions.remote', { defaultValue: 'À distance' })}</span></div>}
+                    {e.attachment && (
+                      <div data-attachment-link={exemptionKey(e)}>
+                        <a href={exemptionAttachmentUrl(e.attachment.id)} target="_blank" rel="noreferrer" onClick={(ev) => ev.stopPropagation()}>{e.attachment.name}</a>
+                      </div>
+                    )}
+                  </td>
                   <td className="text-center">{e.attendance ? t('presences.yes', { defaultValue: 'Oui' }) : t('presences.no', { defaultValue: 'Non' })}</td>
                 </tr>
               ))}

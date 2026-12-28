@@ -24,9 +24,14 @@ export interface HistorySlot {
 }
 
 export interface StudentExemption {
+  id?: number;
   subject_id?: string | null;
   recursive_id?: number | null;
   attendance?: boolean;
+  /** Enseignement à distance : l'élève dispensé suit le cours à distance. */
+  remote_learning?: boolean;
+  /** Document joint (certificat…), `null` s'il n'y en a pas. */
+  attachment?: { id: string; name: string; content_type?: string; size?: number } | null;
 }
 
 export interface RegisterStudent {
@@ -147,6 +152,21 @@ export function absenceBlocked(student: RegisterStudent, subjectId: string | und
 export function exemptionBlocks(student: RegisterStudent, subjectId: string | undefined): boolean {
   const hit = (student.exemptions ?? []).find((e) => (e.subject_id === subjectId || (e.recursive_id !== null && e.recursive_id !== undefined)) && !e.attendance);
   return !!hit && !!student.exempted;
+}
+
+/** Dispenses de l'élève qui concernent le cours : même matière, ou dispense récurrente. Exemple : dispense d'EPS, cours de maths → aucune. */
+export function courseExemptions(student: RegisterStudent, subjectId: string | undefined): StudentExemption[] {
+  return (student.exemptions ?? []).filter((e) => e.subject_id === subjectId || (e.recursive_id !== null && e.recursive_id !== undefined));
+}
+
+/** L'élève dispensé suit-il ce cours à distance ? */
+export const followsRemotely = (student: RegisterStudent, subjectId: string | undefined): boolean => courseExemptions(student, subjectId).some((e) => !!e.remote_learning);
+
+/** Documents joints aux dispenses de l'élève pour ce cours, sans doublon. Exemple : deux dispenses avec le même certificat → un seul document. */
+export function exemptionDocuments(student: RegisterStudent, subjectId: string | undefined): Array<NonNullable<StudentExemption['attachment']>> {
+  const docs: Array<NonNullable<StudentExemption['attachment']>> = [];
+  courseExemptions(student, subjectId).forEach((e) => { if (e.attachment && !docs.some((d) => d.id === e.attachment!.id)) docs.push(e.attachment); });
+  return docs;
 }
 
 /** Nombre d'élèves présents sur le total (absents déduits). */
