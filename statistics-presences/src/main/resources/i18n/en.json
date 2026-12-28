@@ -56,5 +56,6 @@
   "statistics-presences.indicator.empty.filter": "Please select a class or user to view statistics",
   "statistics-presences.cancel": "Annuler",
   "statistics-presences.validate": "Valider",
-  "statistics-presences.slots.error": "An error occurred while retrieving statistics"
+  "statistics-presences.slots.error": "An error occurred while retrieving statistics",
+  "presences.in.structure": "Presence in the school"
 }

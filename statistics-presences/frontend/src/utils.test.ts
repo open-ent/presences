@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { statCount, statLabel, statTotal, schoolYear, todayIso } from './utils';
+import { reasonLabel, statCount, statLabel, statTotal, schoolYear, todayIso } from './utils';
 
 describe('statLabel', () => {
   it('traduit les types connus', () => {
@@ -43,5 +43,20 @@ describe('dates par défaut', () => {
   it('jour courant au format ISO, sans décalage UTC', () => {
     expect(todayIso(new Date(2026, 9, 22, 23, 59))).toBe('2026-10-22');
     expect(todayIso(new Date(2026, 0, 5, 0, 1))).toBe('2026-01-05');
+  });
+});
+
+describe('reasonLabel', () => {
+  // Traducteur simulé : ne connaît que la clé du motif système.
+  const t = (k: string, o: { defaultValue: string }) => (k === 'presences.in.structure' ? "Présence dans l'établissement" : o.defaultValue);
+  it('traduit la clé du motif système', () => {
+    expect(reasonLabel('presences.in.structure', t)).toBe("Présence dans l'établissement");
+  });
+  it('laisse un motif saisi par l\'établissement tel quel', () => {
+    expect(reasonLabel('Rendez-vous médical', t)).toBe('Rendez-vous médical');
+    expect(reasonLabel('Grippe.', t)).toBe('Grippe.');
+  });
+  it('une clé inconnue reste lisible (valeur par défaut = la clé)', () => {
+    expect(reasonLabel('presences.autre', t)).toBe('presences.autre');
   });
 });

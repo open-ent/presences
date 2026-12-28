@@ -63,5 +63,6 @@
   "statistics-presences.students": "Elèves",
   "statistics-presences.title": "Statistiques",
   "statistics-presences.to": "au",
-  "statistics-presences.validate": "Valider"
+  "statistics-presences.validate": "Valider",
+  "presences.in.structure": "Présence dans l'établissement"
 }

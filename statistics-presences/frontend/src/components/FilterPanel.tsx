@@ -1,5 +1,6 @@
 import { absenceSelected, EventType, Filters, PunishmentType, Reason, toggleReason, toggleType } from '../indicators';
-import { statLabel } from '../utils';
+import { useTranslation } from 'react-i18next';
+import { reasonLabel, statLabel } from '../utils';
 
 /**
  * Paramètres d'un indicateur : types d'événement, motifs d'absence et de retard, types de punition et de sanction,
@@ -18,7 +19,9 @@ export function FilterPanel({
   onApply: () => void;
   onCancel: () => void;
 }) {
-  const absence = reasons.filter((r) => r.reason_type_id === 1).sort((a, b) => a.label.localeCompare(b.label, 'fr'));
+  const { t: tr } = useTranslation(['statistics-presences', 'common']);
+  const labelOf = (r: Reason) => reasonLabel(r.label, tr);
+  const absence = reasons.filter((r) => r.reason_type_id === 1).sort((a, b) => labelOf(a).localeCompare(labelOf(b), 'fr'));
   const lateness = reasons.filter((r) => r.reason_type_id === 2 || r.id === 0);
   const showPunishments = filters.types.includes('PUNISHMENT') || filters.types.includes('SANCTION');
   const chip = (r: Reason) => (
@@ -30,7 +33,7 @@ export function FilterPanel({
       aria-pressed={Boolean(filters.reasons[r.id])}
       onClick={() => onChange(toggleReason(filters, r))}
     >
-      {r.label}
+      {labelOf(r)}
     </button>
   );
   return (

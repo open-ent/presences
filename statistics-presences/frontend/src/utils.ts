@@ -36,3 +36,13 @@ export function schoolYear(ref: Date = new Date()): { start: string; end: string
   const y = ref.getMonth() >= 8 ? ref.getFullYear() : ref.getFullYear() - 1;
   return { start: `${y}-09-01`, end: `${y + 1}-08-31` };
 }
+
+/**
+ * Libellé affiché d'un motif. Les motifs fournis par le système sont stockés sous forme de clé de traduction
+ * (ex. « presences.in.structure ») ; ceux saisis par l'établissement sont du texte libre, laissé tel quel.
+ * Exemple : « presences.in.structure » → « Présence dans l'établissement » ; « Rendez-vous médical » → inchangé.
+ */
+export function reasonLabel(label: string, translate: (key: string, options: { defaultValue: string }) => string): string {
+  const isKey = /^[a-z][a-z0-9_-]*(\.[a-z0-9_-]+)+$/i.test(label);
+  return isKey ? translate(label, { defaultValue: label }) : label;
+}
