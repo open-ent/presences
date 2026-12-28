@@ -2,7 +2,7 @@
 // Migration AngularJS -> React (CCTP 51C) : lecture des incidents et des punitions/sanctions.
 
 import { partenaireLabel, protagonistesLabel } from './utils';
-import { AbsenceInfo, Attachment, AudienceHit, PunishmentForm, RawPunishment, attachmentsOf, createBody, fieldsSummary, processBody, updateBody } from './punishments';
+import { AbsenceInfo, Acknowledgement, Attachment, acknowledgementOf, AudienceHit, PunishmentForm, RawPunishment, attachmentsOf, createBody, fieldsSummary, processBody, updateBody } from './punishments';
 
 function xsrfHeader(): Record<string, string> {
   const m = typeof document !== 'undefined' ? document.cookie.match(/XSRF-TOKEN=([^;]+)/) : null;
@@ -170,6 +170,8 @@ export interface Punishment {
   details: string;
   /** Fichiers joints au travail à faire (devoir supplémentaire). */
   attachments: Attachment[];
+  /** Accusé de réception (null : personne n'a encore pris connaissance). */
+  acknowledgement: Acknowledgement | null;
   /** Objet serveur complet, renvoyé tel quel lors d'une mise à jour. */
   raw: RawPunishment;
 }
@@ -186,6 +188,7 @@ export const getPunishments = async (params: string, page = 0): Promise<Paged<Pu
     processed: Boolean(p.processed),
     details: fieldsSummary(p.fields),
     attachments: attachmentsOf(p.fields),
+    acknowledgement: acknowledgementOf(p),
     raw: p,
   }));
   return { items, page, hasNext: (data.all ?? []).length >= PAGE_SIZE };
@@ -229,6 +232,17 @@ export const createPunishment = async (form: PunishmentForm): Promise<void> => {
 export const setPunishmentProcessed = async (p: RawPunishment, processed: boolean): Promise<void> => {
   const res = await fetch('/incidents/punishments', { ...base, method: 'PUT', headers: mutHeaders(), body: JSON.stringify(processBody(p, processed)) });
   if (!res.ok) throw new Error(String(res.status));
+};
+
+/**
+ * Saisie, par le personnel, de l'accusé de réception au nom de la famille : PUT /incidents/punishments/:id/acknowledge/staff.
+ * Si un accusé existe déjà, il est conservé (le serveur répond already = true).
+ */
+export const acknowledgePunishmentOnBehalf = async (punishmentId: string): Promise<{ already: boolean }> => {
+  const res = await fetch(`/incidents/punishments/${encodeURIComponent(punishmentId)}/acknowledge/staff`, { ...base, method: 'PUT', headers: mutHeaders() });
+  if (!res.ok) throw new Error(String(res.status));
+  const body = (await res.json().catch(() => ({}))) as { already?: boolean };
+  return { already: body.already === true };
 };
 
 /** Modifie une punition : PUT /incidents/punishments (corps complet). */
@@ -334,6 +348,7 @@ export const api = {
   createPunishment,
   uploadAttachment,
   setPunishmentProcessed,
+  acknowledgePunishmentOnBehalf,
   updatePunishment,
   deletePunishment,
   deletePunishmentGroup,

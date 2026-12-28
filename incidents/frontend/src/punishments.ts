@@ -181,6 +181,10 @@ export interface RawPunishment {
   owner?: { id?: string; displayName?: string };
   student?: { id?: string; displayName?: string; classeName?: string };
   created_at?: string;
+  acknowledged_at?: string;
+  acknowledged_by?: string;
+  acknowledged_by_name?: string;
+  acknowledged_on_behalf?: boolean;
 }
 
 /** Corps de PUT /incidents/punishments pour marquer une punition traitée / non traitée (renvoie l'objet complet). */
@@ -322,4 +326,23 @@ export interface AudienceHit { id: string; name: string; members?: Array<{ id: s
 /** Un regroupement choisi est remplacé par ses classes (comme l'AngularJS) ; une classe ou un groupe reste tel quel. */
 export function audienceSelection(hit: AudienceHit): Array<{ id: string; name: string }> {
   return hit.members && hit.members.length > 0 ? hit.members.map((m) => ({ id: m.id, name: m.name })) : [{ id: hit.id, name: hit.name }];
+}
+
+/** Accusé de réception d'une punition : date, auteur, et si le personnel l'a saisi au nom de la famille. */
+export interface Acknowledgement { at: string; byName: string; onBehalf: boolean }
+
+/** Accusé lu sur la punition renvoyée par le serveur, null tant que personne n'a pris connaissance. */
+export function acknowledgementOf(p: Pick<RawPunishment, 'acknowledged_at' | 'acknowledged_by_name' | 'acknowledged_on_behalf'>): Acknowledgement | null {
+  if (!p.acknowledged_at) return null;
+  return { at: p.acknowledged_at, byName: p.acknowledged_by_name ?? '', onBehalf: p.acknowledged_on_behalf === true };
+}
+
+/**
+ * Texte de la colonne « Accusé de réception » (date au format jj/mm/aaaa).
+ * Exemples : « Pris connaissance le 12/03/2026 » (par la famille) ; « Saisi par Claire Martin le 12/03/2026 (au nom de la famille) » ; null si rien.
+ */
+export function acknowledgementLabel(a: Acknowledgement | null, fr: (d?: string) => string): string | null {
+  if (!a) return null;
+  if (!a.onBehalf) return `Pris connaissance le ${fr(a.at)}`;
+  return `Saisi${a.byName ? ` par ${a.byName}` : ''} le ${fr(a.at)} (au nom de la famille)`;
 }
