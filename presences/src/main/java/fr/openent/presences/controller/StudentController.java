@@ -5,6 +5,8 @@ import fr.openent.presences.security.StudentEventsViewRight;
 import fr.openent.presences.security.StudentsEventsViewRight;
 import fr.openent.presences.service.CommonPresencesServiceFactory;
 import fr.openent.presences.service.EventStudentService;
+import fr.openent.presences.service.MissedHoursService;
+import fr.openent.presences.service.impl.DefaultMissedHoursService;
 import fr.openent.presences.service.impl.DefaultEventStudentService;
 import fr.wseduc.rs.*;
 import fr.wseduc.security.ActionType;
@@ -21,10 +23,12 @@ import java.util.List;
 public class StudentController extends ControllerHelper {
 
     private final EventStudentService eventStudentService;
+    private final MissedHoursService missedHoursService;
 
     public StudentController(CommonPresencesServiceFactory commonPresencesServiceFactory) {
         super();
         this.eventStudentService = commonPresencesServiceFactory.eventStudentService();
+        this.missedHoursService = new DefaultMissedHoursService(commonPresencesServiceFactory.eventBus(), commonPresencesServiceFactory.groupService());
     }
 
     @Get("/students/:id/events")
@@ -42,6 +46,32 @@ public class StudentController extends ControllerHelper {
 
 
         eventStudentService.get(structureId, studentId, types, start, end, limit, offset)
+                .onSuccess(result -> renderJson(request, result))
+                .onFailure(error -> {
+                    log.error(error.getMessage());
+                    renderError(request);
+                });
+    }
+
+    /**
+     * Heures manquées de l'élève par matière, rapportées aux heures de sa classe (vue famille, même droit que le suivi :
+     * l'élève lui-même ou son responsable). Ex. : GET /presences/students/:id/missed-hours?structureId=…&start_at=2026-09-01&end_at=2026-12-31
+     */
+    @Get("/students/:id/missed-hours")
+    @ApiDoc("get missed hours by subject for a student, compared with the class hours")
+    @ResourceFilter(StudentEventsViewRight.class)
+    @SecuredAction(value = "", type = ActionType.RESOURCE)
+    public void getMissedHours(HttpServerRequest request) {
+        String structureId = request.params().get(Field.STRUCTURE_ID);
+        String studentId = request.params().get(Field.ID);
+        String start = request.params().get(Field.START_AT);
+        String end = request.params().get(Field.END_AT);
+        if (structureId == null || start == null || end == null
+                || !start.matches("\\d{4}-\\d{2}-\\d{2}") || !end.matches("\\d{4}-\\d{2}-\\d{2}") || start.compareTo(end) > 0) {
+            badRequest(request);
+            return;
+        }
+        missedHoursService.get(structureId, studentId, start, end)
                 .onSuccess(result -> renderJson(request, result))
                 .onFailure(error -> {
                     log.error(error.getMessage());
