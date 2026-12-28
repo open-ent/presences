@@ -75,7 +75,7 @@ public class EventServiceTest extends DBService {
                 " null.event LEFT JOIN presences.reason ON (reason.id = event.reason_id) INNER JOIN presences.register ON (register.id" +
                 " = event.register_id) WHERE event.start_date >= ? AND event.end_date<= ? AND register.structure_id = ? AND type_id =" +
                 " ? AND (reason.absence_compliance IS true OR reason.absence_compliance IS NULL)  AND ((type_id IN (?) AND type_id NOT" +
-                " IN (1,2))) AND massmailed = ?  GROUP BY event.start_date, event.student_id, event.end_date, event.type_id  LIMIT ?::bigint" +
+                " IN (1,2))) AND reason.confidential IS NOT TRUE  AND massmailed = ?  GROUP BY event.start_date, event.student_id, event.end_date, event.type_id  LIMIT ?::bigint" +
                 "  OFFSET ?::bigint \",\"params\":[\"startDate 00:00:00\",\"endDate 23:59:59\",\"structure\",0,0,true,\"limit\",\"offset\"]}");
 
         res = Whitebox.invokeMethod(eventService, "getEventQuery",0, students, "structure",
@@ -91,7 +91,7 @@ public class EventServiceTest extends DBService {
                 " as events FROM null.event LEFT JOIN presences.reason ON (reason.id = event.reason_id) INNER JOIN presences.register" +
                 " ON (register.id = event.register_id) WHERE event.start_date >= ? AND event.end_date<= ? AND register.structure_id =" +
                 " ? AND type_id = ? AND (reason.absence_compliance IS true OR reason.absence_compliance IS NULL)  AND ((type_id IN (?)" +
-                " AND type_id NOT IN (1,2))) AND massmailed = ?  GROUP BY event.start_date, event.student_id, event.end_date," +
+                " AND type_id NOT IN (1,2))) AND reason.confidential IS NOT TRUE  AND massmailed = ?  GROUP BY event.start_date, event.student_id, event.end_date," +
                 " event.type_id  LIMIT ?::bigint  OFFSET ?::bigint \",\"params\":[\"startDate 00:00:00\",\"endDate 23:59:59\",\"structure\",0,0," +
                 "true,\"limit\",\"offset\"]}");
 
@@ -109,7 +109,7 @@ public class EventServiceTest extends DBService {
                 " INNER JOIN presences.register ON (register.id = event.register_id) WHERE event.start_date::date >= ? AND event.end_date::date<=" +
                 " ? AND register.structure_id = ? AND type_id = ? AND (reason.absence_compliance IS true OR reason.absence_compliance" +
                 " IS NULL)  AND event.start_date::time > ? AND event.start_date::time < ? AND ((type_id IN (?) AND type_id NOT IN" +
-                " (1,2))) AND massmailed = ?  GROUP BY event.start_date::date, event.student_id, event.end_date::date, event.type_id" +
+                " (1,2))) AND reason.confidential IS NOT TRUE  AND massmailed = ?  GROUP BY event.start_date::date, event.student_id, event.end_date::date, event.type_id" +
                 "  LIMIT ?::bigint  OFFSET ?::bigint \",\"params\":[\"startDate 00:00:00\",\"endDate 23:59:59\",\"structure\",0,\"startTime\",\"endTime\"" +
                 ",0,true,\"limit\",\"offset\"]}");
 
@@ -126,7 +126,7 @@ public class EventServiceTest extends DBService {
                 " 'absence_compliance', reason.absence_compliance))) as events FROM null.event LEFT JOIN presences.reason ON (reason.id" +
                 " = event.reason_id) INNER JOIN presences.register ON (register.id = event.register_id) WHERE event.start_date::date" +
                 " >= ? AND event.end_date::date<= ? AND register.structure_id = ? AND type_id = ? AND (reason.absence_compliance IS" +
-                " true OR reason.absence_compliance IS NULL)  AND ((type_id IN (?) AND type_id NOT IN (1,2))) AND massmailed = ?" +
+                " true OR reason.absence_compliance IS NULL)  AND ((type_id IN (?) AND type_id NOT IN (1,2))) AND reason.confidential IS NOT TRUE  AND massmailed = ?" +
                 "  GROUP BY event.start_date::date, event.student_id, event.end_date::date, event.type_id  LIMIT ?::bigint  OFFSET ?::bigint \"," +
                 "\"params\":[\"startDate 00:00:00\",\"endDate 23:59:59\",\"structure\",0,0,true,\"limit\",\"offset\"]}");
     }

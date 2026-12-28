@@ -99,15 +99,16 @@ public class DefaultReasonServiceTest extends DBService {
         Integer reasonTypeId = 1;
 
         String expectedQuery = "INSERT INTO " + Presences.dbSchema + ".reason " +
-                "(structure_id, label, proving, comment, hidden, absence_compliance, reason_type_id)" +
-                " VALUES (?, ?, ?, '', false, ?, ?) RETURNING id";
+                "(structure_id, label, proving, comment, hidden, absence_compliance, reason_type_id, confidential)" +
+                " VALUES (?, ?, ?, '', false, ?, ?, ?) RETURNING id";
 
         JsonArray expectedParam = new JsonArray()
                 .add("structureId")
                 .add("label")
                 .add(false)
                 .add(true)
-                .add(reasonTypeId);
+                .add(reasonTypeId)
+                .add(false); // confidential
 
         vertx.eventBus().consumer("fr.openent.presences", message -> {
             JsonObject body = (JsonObject) message.body();
@@ -124,15 +125,16 @@ public class DefaultReasonServiceTest extends DBService {
         Async async = ctx.async();
 
         String expectedQuery = "INSERT INTO " + Presences.dbSchema + ".reason " +
-                "(structure_id, label, proving, comment, hidden, absence_compliance, reason_type_id)" +
-                " VALUES (?, ?, ?, '', false, ?, ?) RETURNING id";
+                "(structure_id, label, proving, comment, hidden, absence_compliance, reason_type_id, confidential)" +
+                " VALUES (?, ?, ?, '', false, ?, ?, ?) RETURNING id";
 
         JsonArray expectedParam = new JsonArray()
                 .add("structureId")
                 .add("label")
                 .add(false)
                 .add(true)
-                .add(1);
+                .add(1)
+                .add(false); // confidential
 
 
 

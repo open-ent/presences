@@ -19,9 +19,16 @@ import java.util.function.Function;
 final class SqlCapture {
     final Vertx vertx = Vertx.vertx();
     private final List<JsonObject> statements = new CopyOnWriteArrayList<>();
+    // Valeur d'origine du schéma, prise une seule fois même si un test crée plusieurs SqlCapture ; restaurée par close()
+    private static String schemaInitial;
+    private static boolean schemaMemorise = false;
 
     /** @param reponse construit la réponse du serveur SQL à partir de la requête reçue (null : réponse vide) */
     SqlCapture(Function<JsonObject, JsonObject> reponse) {
+        if (!schemaMemorise) {
+            schemaInitial = fr.openent.presences.Presences.dbSchema;
+            schemaMemorise = true;
+        }
         fr.openent.presences.Presences.dbSchema = "presences"; // normalement lu dans la configuration au démarrage
         EventBus eb = vertx.eventBus();
         eb.consumer("test.sql", message -> {
@@ -56,7 +63,10 @@ final class SqlCapture {
         return found;
     }
 
+    /** Ferme le Vertx et remet le schéma statique à sa valeur d'origine, pour ne pas fausser les autres tests de la JVM. */
     void close() {
+        fr.openent.presences.Presences.dbSchema = schemaInitial;
+        schemaMemorise = false;
         vertx.close();
     }
 }
