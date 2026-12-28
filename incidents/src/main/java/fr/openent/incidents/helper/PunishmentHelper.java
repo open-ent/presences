@@ -384,6 +384,8 @@ public class PunishmentHelper {
                 .put("grouped_punishment_id", 1)
                 .put("fields.place", cond(fieldIsNotNull("$fields.place"), "$fields.place", "$$REMOVE"))
                 .put("fields.instruction", cond(fieldIsNotNull("$fields.instruction"), "$fields.instruction", "$$REMOVE"))
+                // Travail joint d'un devoir supplémentaire : [{id, name, content_type, size}] (absent : $$REMOVE).
+                .put("fields.attachments", cond(fieldIsNotNull("$fields.attachments"), "$fields.attachments", "$$REMOVE"))
                 // Sursis d'une exclusion (absents des exclusions saisies avant cette fonction : $$REMOVE).
                 // Exemple : { suspended: true, suspended_days: 3 } -> « avec sursis (3 jours) » dans la liste et l'export.
                 .put("fields.suspended", cond(fieldIsNotNull("$fields.suspended"), "$fields.suspended", "$$REMOVE"))

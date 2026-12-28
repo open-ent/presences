@@ -2,7 +2,7 @@
 // Migration AngularJS -> React (CCTP 51C) : lecture des incidents et des punitions/sanctions.
 
 import { partenaireLabel, protagonistesLabel } from './utils';
-import { AbsenceInfo, AudienceHit, PunishmentForm, RawPunishment, createBody, fieldsSummary, processBody, updateBody } from './punishments';
+import { AbsenceInfo, Attachment, AudienceHit, PunishmentForm, RawPunishment, attachmentsOf, createBody, fieldsSummary, processBody, updateBody } from './punishments';
 
 function xsrfHeader(): Record<string, string> {
   const m = typeof document !== 'undefined' ? document.cookie.match(/XSRF-TOKEN=([^;]+)/) : null;
@@ -168,6 +168,8 @@ export interface Punishment {
   processed: boolean;
   /** Détail lisible (échéance, créneaux, période). */
   details: string;
+  /** Fichiers joints au travail à faire (devoir supplémentaire). */
+  attachments: Attachment[];
   /** Objet serveur complet, renvoyé tel quel lors d'une mise à jour. */
   raw: RawPunishment;
 }
@@ -183,6 +185,7 @@ export const getPunishments = async (params: string, page = 0): Promise<Paged<Pu
     createdAt: p.created_at ?? '',
     processed: Boolean(p.processed),
     details: fieldsSummary(p.fields),
+    attachments: attachmentsOf(p.fields),
     raw: p,
   }));
   return { items, page, hasNext: (data.all ?? []).length >= PAGE_SIZE };
@@ -198,6 +201,23 @@ async function rejection(res: Response): Promise<Error> {
   if (body?.error) err.name = 'PunishmentRejected';
   return err;
 }
+
+/**
+ * Dépose un fichier (POST /incidents/punishments/attachments) et renvoie sa description. Le serveur ne l'accepte dans une
+ * punition que s'il a été déposé ici. Exemple : exercices.pdf de 200 Ko → { id, name: 'exercices.pdf', size: 204800, … }.
+ */
+export const uploadAttachment = async (file: File): Promise<Attachment> => {
+  const data = new FormData();
+  data.append('file', file);
+  const res = await fetch('/incidents/punishments/attachments', { ...base, method: 'POST', headers: xsrfHeader(), body: data });
+  if (!res.ok) {
+    const err = new Error(`Le fichier « ${file.name} » n'a pas pu être enregistré (10 Mo au plus par fichier).`);
+    err.name = 'PunishmentRejected';
+    throw err;
+  }
+  const saved = await json<{ id: string; name?: string; content_type?: string; size?: number }>(res);
+  return { id: saved.id, name: saved.name ?? file.name, contentType: saved.content_type ?? file.type, size: Number(saved.size ?? file.size) };
+};
 
 /** Crée des punitions (une par élève) : POST /incidents/punishments. */
 export const createPunishment = async (form: PunishmentForm): Promise<void> => {
@@ -312,6 +332,7 @@ export const api = {
   getPunishments,
   punishmentsExportUrl,
   createPunishment,
+  uploadAttachment,
   setPunishmentProcessed,
   updatePunishment,
   deletePunishment,

@@ -1,6 +1,7 @@
 package fr.openent.incidents;
 
 import fr.openent.incidents.controller.*;
+import fr.openent.incidents.helper.AbandonedAttachmentPurger;
 import fr.openent.incidents.service.*;
 import fr.openent.incidents.worker.*;
 import fr.openent.presences.common.export.*;
@@ -13,6 +14,8 @@ import io.vertx.core.eventbus.EventBus;
 import org.entcore.common.http.BaseServer;
 import org.entcore.common.neo4j.Neo4j;
 import org.entcore.common.sql.Sql;
+import org.entcore.common.storage.Storage;
+import org.entcore.common.storage.StorageFactory;
 
 public class Incidents extends BaseServer {
 
@@ -34,13 +37,14 @@ public class Incidents extends BaseServer {
       final Promise<Void> promise = Promise.promise();
       super.start(promise);
       promise.future()
-        .compose(e -> this.init())
+        .compose(e -> StorageFactory.build(vertx, config))
+        .compose(storageFactory -> this.init(storageFactory.getStorage()))
         .onComplete(startPromise);
     }
-    public Future<Void> init() {
+    public Future<Void> init(Storage storage) {
         dbSchema = config.getString("db-schema");
         final EventBus eb = getEventBus(vertx);
-        CommonIncidentsServiceFactory commonIncidentsServiceFactory = new CommonIncidentsServiceFactory(vertx);
+        CommonIncidentsServiceFactory commonIncidentsServiceFactory = new CommonIncidentsServiceFactory(vertx, storage);
 
         DB.getInstance().init(Neo4j.getInstance(), Sql.getInstance(), MongoDb.getInstance());
 
@@ -55,12 +59,15 @@ public class Incidents extends BaseServer {
         addController(new ProtagonistTypeController());
         addController(new SeriousnessController());
         addController(new StudentController(eb));
-        addController(new PunishmentController(commonIncidentsServiceFactory));
+        addController(new PunishmentController(commonIncidentsServiceFactory, storage));
         addController(new PunishmentTypeController());
         addController(new PunishmentCategoryController());
         addController(new EventBusController(eb));
         addController(new ConfigController());
         addController(new FakeRight());
+
+        // Purge périodique des fichiers joints déposés puis abandonnés (jamais rattachés à une punition).
+        AbandonedAttachmentPurger.schedule(vertx, config, storage, eb);
 
         return vertx.deployVerticle(IncidentsExportWorker.class, new DeploymentOptions().setConfig(config).setWorker(true)).mapEmpty();
     }

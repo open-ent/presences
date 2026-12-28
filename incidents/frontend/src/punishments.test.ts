@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { exclusionDays, isDefinitiveType, createBody, emptyForm, fieldsSummary, formError, listParams, processBody, suspendedDaysValue } from './punishments';
+import { attachmentUrl, attachmentsOf, formatSize, exclusionDays, isDefinitiveType, createBody, emptyForm, fieldsSummary, formError, listParams, processBody, suspendedDaysValue } from './punishments';
 
 const form = (over = {}) => ({ ...emptyForm('s1'), typeId: 4, categoryId: 1 as const, studentIds: ['e1'], ...over });
 
@@ -112,5 +112,38 @@ describe('punishments (édition, absences, filtres)', () => {
   it('rattache la punition à un incident', () => {
     expect(createBody({ ...form({ categoryId: 3 }), incidentId: 42 }).incident_id).toBe(42);
     expect(createBody(form({ categoryId: 3 })).incident_id).toBeUndefined();
+  });
+
+  describe('travail joint', () => {
+    const pdf = { id: 'f1', name: 'exercices.pdf', contentType: 'application/pdf', size: 204800 };
+    it('n’ajoute « attachments » au corps que s’il y a des fichiers', () => {
+      expect(createBody(form({ delayDate: '2026-10-30' })).fields).toEqual({ delay_at: '2026-10-30 00:00:00', instruction: '' });
+      expect(createBody(form({ delayDate: '2026-10-30', attachments: [pdf] })).fields).toEqual({
+        delay_at: '2026-10-30 00:00:00', instruction: '', attachments: [{ id: 'f1', name: 'exercices.pdf', content_type: 'application/pdf', size: 204800 }],
+      });
+    });
+    it('refuse plus de 3 fichiers', () => {
+      const four = [pdf, { ...pdf, id: 'f2' }, { ...pdf, id: 'f3' }, { ...pdf, id: 'f4' }];
+      expect(formError(form({ delayDate: '2026-10-30', attachments: four }))).toBe('attachments-max');
+      expect(formError(form({ delayDate: '2026-10-30', attachments: four.slice(0, 3) }))).toBeNull();
+    });
+    it('indique le nombre de fichiers dans le détail de la liste', () => {
+      const fields = { delay_at: '2026-10-30 00:00:00', instruction: 'Exercices 3 à 5', attachments: [{ id: 'f1', name: 'a.pdf' }, { id: 'f2', name: 'b.pdf' }] };
+      expect(fieldsSummary(fields)).toBe('30/10/2026 — Exercices 3 à 5 — 2 fichiers joints');
+      expect(fieldsSummary({ ...fields, attachments: [{ id: 'f1', name: 'a.pdf' }] })).toBe('30/10/2026 — Exercices 3 à 5 — 1 fichier joint');
+      expect(fieldsSummary({ delay_at: '2026-10-30 00:00:00', instruction: 'Exercices 3 à 5' })).toBe('30/10/2026 — Exercices 3 à 5');
+    });
+    it('recharge les fichiers en édition', () => {
+      const raw = { id: 'p1', structure_id: 's1', type: { id: 4, label: 'Devoir', punishment_category_id: 1 }, student: { id: 'e1', displayName: 'Léa' },
+        fields: { delay_at: '2026-10-30 00:00:00', instruction: 'x', attachments: [{ id: 'f1', name: 'exercices.pdf', content_type: 'application/pdf', size: 204800 }] } };
+      expect(formFromPunishment(raw).attachments).toEqual([pdf]);
+      expect(attachmentsOf(undefined)).toEqual([]);
+    });
+    it('formate les tailles et l’adresse de lecture', () => {
+      expect(formatSize(512)).toBe('512 octets');
+      expect(formatSize(204800)).toBe('200 Ko');
+      expect(formatSize(1572864)).toBe('1,5 Mo');
+      expect(attachmentUrl('p1', 'f1')).toBe('/incidents/punishments/p1/attachments/f1');
+    });
   });
 });
