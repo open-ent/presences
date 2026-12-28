@@ -15,6 +15,8 @@ export interface Editing { id: string; groupedId?: string; ownerId: string; stud
 export interface PunishmentForm {
   typeId: number | null;
   categoryId: CategoryId | null;
+  /** Libellé du type choisi (sert à reconnaître l'exclusion définitive, qui n'admet pas de sursis). */
+  typeLabel: string;
   structureId: string;
   studentIds: string[];
   description: string;
@@ -27,6 +29,9 @@ export interface PunishmentForm {
   excludeStart: string;
   excludeEnd: string;
   mandatoryPresence: boolean;
+  /** Exclusion avec sursis et durée du sursis en jours (texte saisi ; ex. « 3 »). */
+  suspended: boolean;
+  suspendedDays: string;
   absence: AbsenceChoice;
   editing?: Editing;
   /** Incident auquel la punition est rattachée (création depuis un incident). */
@@ -38,6 +43,7 @@ export const emptySlot = (): Slot => ({ date: '', startTime: '', endTime: '', pl
 export const emptyForm = (structureId: string): PunishmentForm => ({
   typeId: null,
   categoryId: null,
+  typeLabel: '',
   structureId,
   studentIds: [],
   description: '',
@@ -47,10 +53,37 @@ export const emptyForm = (structureId: string): PunishmentForm => ({
   excludeStart: '',
   excludeEnd: '',
   mandatoryPresence: false,
+  suspended: false,
+  suspendedDays: '',
   absence: { enabled: false, reasonId: null, followed: true },
 });
 
+/**
+ * Exclusion définitive ? Aucun indicateur n'existe en base (l'identifiant du type diffère par établissement et le
+ * libellé est modifiable) : on reconnaît le mot « définitive » dans le libellé, sans tenir compte des accents ni de la casse.
+ * Exemples : « Exclusion définitive » → vrai ; « EXCLUSION DEFINITIVE » → vrai ; « Exclusion temporaire » → faux.
+ */
+export function isDefinitiveType(label: string | undefined): boolean {
+  return (label ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().includes('definitive');
+}
+
+/**
+ * Durée d'une exclusion en jours CALENDAIRES, début et fin inclus (dates « AAAA-MM-JJ »), 0 si une date manque ou est invalide.
+ * Exemples : 02/11 → 06/11 = 5 jours ; 02/11 → 02/11 = 1 jour ; fin avant début = 0.
+ */
+export function exclusionDays(start: string, end: string): number {
+  if (!/^\d{4}-\d{2}-\d{2}/.test(start) || !/^\d{4}-\d{2}-\d{2}/.test(end)) return 0;
+  const d = (v: string) => Date.UTC(Number(v.slice(0, 4)), Number(v.slice(5, 7)) - 1, Number(v.slice(8, 10)));
+  const n = Math.round((d(end) - d(start)) / 86400000) + 1;
+  return n >= 1 ? n : 0;
+}
+
 const sec = (date: string, time: string) => `${date} ${time.length === 5 ? `${time}:00` : time}`;
+
+/** Durée de sursis saisie → entier ≥ 1, sinon null. Exemples : « 3 » → 3 ; « 0 », « », « 2,5 » → null. */
+export function suspendedDaysValue(v: string): number | null {
+  return /^\d+$/.test(v.trim()) && Number(v) >= 1 ? Number(v) : null;
+}
 
 /** Message d'erreur du formulaire (clé d'affichage), `null` si la saisie est complète. */
 export function formError(f: PunishmentForm): string | null {
@@ -67,11 +100,20 @@ export function formError(f: PunishmentForm): string | null {
   if (f.categoryId === 4) {
     if (!f.excludeStart || !f.excludeEnd) return 'period';
     if (f.excludeEnd < f.excludeStart) return 'period-order';
+    if (f.suspended) {
+      if (isDefinitiveType(f.typeLabel)) return 'suspension-definitive';
+      const days = suspendedDaysValue(f.suspendedDays);
+      if (days === null) return 'suspension';
+      if (days > exclusionDays(f.excludeStart, f.excludeEnd)) return 'suspension-max';
+    }
   }
   return null;
 }
 
 const absencePart = (f: PunishmentForm) => (f.absence.enabled ? { absence: { reason_id: f.absence.reasonId, followed: f.absence.followed } } : {});
+
+/** Sursis : envoyé seulement s'il est coché, pour qu'une exclusion sans sursis garde le même corps qu'avant. */
+const suspensionPart = (f: PunishmentForm) => (f.suspended ? { suspended: true, suspended_days: suspendedDaysValue(f.suspendedDays) } : {});
 
 /** Corps de POST /incidents/punishments (« fields » : tableau pour la retenue, objet sinon). */
 export function createBody(f: PunishmentForm): Record<string, unknown> {
@@ -84,7 +126,7 @@ export function createBody(f: PunishmentForm): Record<string, unknown> {
     case 4:
       return {
         ...base,
-        fields: { start_at: sec(f.excludeStart, '00:00:00'), end_at: sec(f.excludeEnd, '23:59:59'), mandatory_presence: f.mandatoryPresence },
+        fields: { start_at: sec(f.excludeStart, '00:00:00'), end_at: sec(f.excludeEnd, '23:59:59'), mandatory_presence: f.mandatoryPresence, ...suspensionPart(f) },
         ...absencePart(f),
       };
     default:
@@ -136,9 +178,14 @@ export function fieldsSummary(fields: unknown): string {
       .filter(Boolean)
       .join(' ; ');
   }
-  const f = (fields ?? {}) as { delay_at?: string; instruction?: string; start_at?: string; end_at?: string };
+  const f = (fields ?? {}) as { delay_at?: string; instruction?: string; start_at?: string; end_at?: string; suspended?: boolean; suspended_days?: number };
   if (f.delay_at) return `${fr(f.delay_at)}${f.instruction ? ` — ${f.instruction}` : ''}`;
-  if (f.start_at && f.end_at) return `${fr(f.start_at)} → ${fr(f.end_at)}`;
+  // Exemple : « 02/11/2026 → 06/11/2026 — avec sursis (3 jours) » ; sans sursis, rien n'est ajouté.
+  if (f.start_at && f.end_at) {
+    const period = `${fr(f.start_at)} → ${fr(f.end_at)}`;
+    if (f.suspended !== true) return period;
+    return `${period} — avec sursis${f.suspended_days ? ` (${f.suspended_days} jour${f.suspended_days > 1 ? 's' : ''})` : ''}`;
+  }
   return '';
 }
 
@@ -163,11 +210,12 @@ export function formFromPunishment(p: RawPunishment, group: RawPunishment[] = []
     ...f,
     typeId: p.type?.id ?? null,
     categoryId: cat,
+    typeLabel: p.type?.label ?? '',
     studentIds: p.student?.id ? [p.student.id] : [],
     description: p.description ?? '',
     editing: { id: p.id, groupedId: p.grouped_punishment_id, ownerId: p.owner?.id ?? '', studentId: p.student?.id ?? '', studentName: p.student?.displayName ?? '', processed: Boolean(p.processed) },
   };
-  const fields = (p.fields ?? {}) as { delay_at?: string; instruction?: string; start_at?: string; end_at?: string; mandatory_presence?: boolean };
+  const fields = (p.fields ?? {}) as { delay_at?: string; instruction?: string; start_at?: string; end_at?: string; mandatory_presence?: boolean; suspended?: boolean; suspended_days?: number };
   if (cat === 1) {
     out.delayDate = (fields.delay_at ?? '').slice(0, 10);
     out.instruction = fields.instruction ?? '';
@@ -183,6 +231,8 @@ export function formFromPunishment(p: RawPunishment, group: RawPunishment[] = []
     out.excludeStart = (fields.start_at ?? '').slice(0, 10);
     out.excludeEnd = (fields.end_at ?? '').slice(0, 10);
     out.mandatoryPresence = Boolean(fields.mandatory_presence);
+    out.suspended = fields.suspended === true;
+    out.suspendedDays = out.suspended && fields.suspended_days != null ? String(fields.suspended_days) : '';
   }
   return out;
 }

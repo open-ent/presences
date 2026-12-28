@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createBody, emptyForm, fieldsSummary, formError, listParams, processBody } from './punishments';
+import { exclusionDays, isDefinitiveType, createBody, emptyForm, fieldsSummary, formError, listParams, processBody, suspendedDaysValue } from './punishments';
 
 const form = (over = {}) => ({ ...emptyForm('s1'), typeId: 4, categoryId: 1 as const, studentIds: ['e1'], ...over });
 
@@ -70,6 +70,41 @@ describe('punishments (édition, absences, filtres)', () => {
     expect([ex.excludeStart, ex.excludeEnd, ex.mandatoryPresence]).toEqual(['2026-11-02', '2026-11-03', true]);
     const du = formFromPunishment({ id: 'p', structure_id: 's', type: { id: 1, punishment_category_id: 1 }, fields: { delay_at: '2026-10-30 00:00:00', instruction: 'x' } });
     expect([du.delayDate, du.instruction]).toEqual(['2026-10-30', 'x']);
+  });
+  it('sursis : durée saisie, validation, corps et relecture', () => {
+    expect(['3', ' 3 ', '0', '', '2,5', '-1'].map(suspendedDaysValue)).toEqual([3, 3, null, null, null, null]);
+    const base = { categoryId: 4 as const, excludeStart: '2026-11-02', excludeEnd: '2026-11-06' };
+    expect(formError(form({ ...base, suspended: true, suspendedDays: '' }))).toBe('suspension');
+    expect(formError(form({ ...base, suspended: true, suspendedDays: '3' }))).toBeNull();
+    expect(createBody(form({ ...base, suspended: true, suspendedDays: '3' })).fields).toEqual({ start_at: '2026-11-02 00:00:00', end_at: '2026-11-06 23:59:59', mandatory_presence: false, suspended: true, suspended_days: 3 });
+    // Rétrocompatibilité : sans sursis, le corps est identique à celui d'avant.
+    expect(createBody(form({ ...base, suspendedDays: '3' })).fields).toEqual({ start_at: '2026-11-02 00:00:00', end_at: '2026-11-06 23:59:59', mandatory_presence: false });
+    const ex = formFromPunishment({ id: 'p', structure_id: 's', type: { id: 5, punishment_category_id: 4 }, fields: { start_at: '2026-11-02 00:00:00', end_at: '2026-11-06 23:59:59', suspended: true, suspended_days: 3 } });
+    expect([ex.suspended, ex.suspendedDays]).toEqual([true, '3']);
+    const old = formFromPunishment({ id: 'p', structure_id: 's', type: { id: 5, punishment_category_id: 4 }, fields: { start_at: '2026-11-02 00:00:00', end_at: '2026-11-06 23:59:59' } });
+    expect([old.suspended, old.suspendedDays]).toEqual([false, '']);
+  });
+  it('sursis : plafonné à la durée de l’exclusion, absent sur l’exclusion définitive', () => {
+    expect([exclusionDays('2026-11-02', '2026-11-06'), exclusionDays('2026-11-02', '2026-11-02'), exclusionDays('2026-11-06', '2026-11-02'), exclusionDays('', '2026-11-02')]).toEqual([5, 1, 0, 0]);
+    // Changement d'heure (fin octobre) : jours calendaires, pas de décalage.
+    expect(exclusionDays('2026-10-24', '2026-10-27')).toBe(4);
+    const base = { categoryId: 4 as const, typeLabel: 'Exclusion temporaire', excludeStart: '2026-11-02', excludeEnd: '2026-11-06', suspended: true };
+    expect(['1', '5'].map((d) => formError(form({ ...base, suspendedDays: d })))).toEqual([null, null]);
+    expect(formError(form({ ...base, suspendedDays: '8' }))).toBe('suspension-max');
+    // Cas limite : exclusion d'un seul jour.
+    const one = { ...base, excludeEnd: '2026-11-02' };
+    expect(formError(form({ ...one, suspendedDays: '1' }))).toBeNull();
+    expect(formError(form({ ...one, suspendedDays: '2' }))).toBe('suspension-max');
+    expect(['Exclusion définitive', 'EXCLUSION DEFINITIVE', 'Exclusion temporaire', undefined].map(isDefinitiveType)).toEqual([true, true, false, false]);
+    expect(formError(form({ ...base, typeLabel: 'Exclusion définitive', suspendedDays: '3' }))).toBe('suspension-definitive');
+    expect(formError(form({ ...base, typeLabel: 'Exclusion définitive', suspended: false }))).toBeNull();
+  });
+  it('résumé de liste : « avec sursis » seulement si sursis', () => {
+    const f = { start_at: '2026-11-02 00:00:00', end_at: '2026-11-06 23:59:59' };
+    expect(fieldsSummary(f)).toBe('02/11/2026 → 06/11/2026');
+    expect(fieldsSummary({ ...f, suspended: false })).toBe('02/11/2026 → 06/11/2026');
+    expect(fieldsSummary({ ...f, suspended: true, suspended_days: 3 })).toBe('02/11/2026 → 06/11/2026 — avec sursis (3 jours)');
+    expect(fieldsSummary({ ...f, suspended: true, suspended_days: 1 })).toBe('02/11/2026 → 06/11/2026 — avec sursis (1 jour)');
   });
   it('filtre par élève et classe', () => {
     expect(listParams('s', 'a', 'b', 'all', [], ['e1', 'e2'], ['c1'])).toBe('structure_id=s&start_at=a&end_at=b&student_id=e1&student_id=e2&group_id=c1');

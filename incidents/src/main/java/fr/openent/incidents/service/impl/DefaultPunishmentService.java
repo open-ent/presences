@@ -6,6 +6,7 @@ import fr.openent.incidents.helper.PunishmentTypeHelper;
 import fr.openent.incidents.model.Punishment;
 import fr.openent.incidents.model.PunishmentType;
 import fr.openent.incidents.model.punishmentCategory.DetentionCategory;
+import fr.openent.incidents.model.InvalidPunishmentException;
 import fr.openent.incidents.model.punishmentCategory.ExcludeCategory;
 import fr.openent.incidents.model.punishmentCategory.PunishmentCategory;
 import fr.openent.incidents.service.PunishmentService;
@@ -65,7 +66,12 @@ public class DefaultPunishmentService implements PunishmentService {
         String structureId = body.getString(Field.STRUCTURE_ID, "");
         Long typeId = body.getLong(Field.TYPEID);
         PunishmentCategory.getSpecifiedCategoryFromType(structureId, typeId)
+                .compose(category -> checkSuspension(category, body, structureId, typeId).map(category))
                 .onFailure(error -> {
+                    if (error instanceof InvalidPunishmentException) {
+                        handler.handle(Future.failedFuture(error));
+                        return;
+                    }
                     String message = String.format("[Incidents@%s::createPunishments] Fail to get category label"
                             , this.getClass().getSimpleName());
                     LOGGER.error(String.format("%s %s", message, error));
@@ -109,6 +115,23 @@ public class DefaultPunishmentService implements PunishmentService {
                     StatisticsPresences.getInstance().postStatisticsUsers(body.getString(Field.STRUCTURE_ID), statisticsUserList);
                     handler.handle(Future.succeededFuture(new JsonObject().put(Field.ALL, results)));
                 });
+    }
+
+    /**
+     * Contrôle le sursis d'une exclusion (les autres catégories ne sont pas concernées) ; échoue avec un
+     * InvalidPunishmentException dont le message est en français.
+     * Exemples : sursis de 0 jour, de 8 jours pour 5 jours d'exclusion, ou sur une « Exclusion définitive » -> refusé.
+     */
+    private Future<Void> checkSuspension(PunishmentCategory category, JsonObject body, String structureId, Long typeId) {
+        if (!PunishmentCategory.EXCLUDE.equals(category.getLabel())) return Future.succeededFuture();
+        JsonObject fields = body.getValue(Field.FIELDS) instanceof JsonObject ? body.getJsonObject(Field.FIELDS) : new JsonObject();
+        ExcludeCategory exclude = new ExcludeCategory();
+        PunishmentCategory.formatFromBody(exclude, fields);
+        if (!Boolean.TRUE.equals(exclude.getSuspended()) && exclude.isSuspensionValid()) return Future.succeededFuture();
+        return PunishmentCategory.getTypeLabel(typeId, structureId).compose(label -> {
+            String error = exclude.suspensionError(label);
+            return error == null ? Future.<Void>succeededFuture() : Future.<Void>failedFuture(new InvalidPunishmentException(error));
+        });
     }
 
     @SuppressWarnings("unchecked")
@@ -214,7 +237,12 @@ public class DefaultPunishmentService implements PunishmentService {
         String structureId = body.getString(Field.STRUCTURE_ID, "");
         Long typeId = body.getLong(Field.TYPEID);
         PunishmentCategory.getSpecifiedCategoryFromType(structureId, typeId)
+                .compose(category -> checkSuspension(category, body, structureId, typeId).map(category))
                 .onFailure(error -> {
+                    if (error instanceof InvalidPunishmentException) {
+                        handler.handle(Future.failedFuture(error));
+                        return;
+                    }
                     String message = String.format("[Incidents@%s::createPunishments] Fail to get category label"
                             , this.getClass().getSimpleName());
                     LOGGER.error(String.format("%s %s", message, error));

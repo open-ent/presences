@@ -191,10 +191,18 @@ export const getPunishments = async (params: string, page = 0): Promise<Paged<Pu
 /** Export CSV des punitions (GET /incidents/punishments/export, mêmes critères que la liste). */
 export const punishmentsExportUrl = (params: string): string => `/incidents/punishments/export?${params}`;
 
+/** Refus d'une règle métier (HTTP 400) : le serveur renvoie { error: « message en français » }, repris tel quel à l'écran. */
+async function rejection(res: Response): Promise<Error> {
+  const body = res.status === 400 ? ((await res.json().catch(() => null)) as { error?: string } | null) : null;
+  const err = new Error(body?.error ?? String(res.status));
+  if (body?.error) err.name = 'PunishmentRejected';
+  return err;
+}
+
 /** Crée des punitions (une par élève) : POST /incidents/punishments. */
 export const createPunishment = async (form: PunishmentForm): Promise<void> => {
   const res = await fetch('/incidents/punishments', { ...base, method: 'POST', headers: mutHeaders(), body: JSON.stringify(createBody(form)) });
-  if (!res.ok) throw new Error(String(res.status));
+  if (!res.ok) throw await rejection(res);
 };
 
 /** Marque une punition traitée / non traitée : PUT /incidents/punishments. */
@@ -206,7 +214,7 @@ export const setPunishmentProcessed = async (p: RawPunishment, processed: boolea
 /** Modifie une punition : PUT /incidents/punishments (corps complet). */
 export const updatePunishment = async (form: PunishmentForm): Promise<void> => {
   const res = await fetch('/incidents/punishments', { ...base, method: 'PUT', headers: mutHeaders(), body: JSON.stringify(updateBody(form)) });
-  if (!res.ok) throw new Error(String(res.status));
+  if (!res.ok) throw await rejection(res);
 };
 
 /** Supprime une seule punition (DELETE ?id=). */
@@ -275,7 +283,7 @@ export interface PunishmentType {
 
 /** Types de punition/sanction de la structure (GET /incidents/punishments/type). */
 export const getPunishmentTypes = async (structureId: string): Promise<PunishmentType[]> =>
-  json<PunishmentType[]>(await fetch(`/incidents/punishments/type?structureId=${structureId}`, base));
+  json<PunishmentType[]>(await fetch(`/incidents/punishments/type?structure_id=${structureId}`, base));
 
 /** Marque un incident comme traité / non traité (PUT /incidents/incidents/:id).
  *  Le backend valide le body contre le schéma COMPLET : renvoyer l'incident entier,
