@@ -123,7 +123,8 @@ public class IncidentsExportWorker extends ExportWorker {
                             "incidents.punishments.csv.header.suspended",
                             "incidents.punishments.csv.header.description",
                             "incidents.punishments.csv.header.owner",
-                            "incidents.punishments.csv.header.processed"));
+                            "incidents.punishments.csv.header.processed",
+                        "incidents.punishments.csv.header.acknowledgement"));
                     PunishmentsCSVExport pce = new PunishmentsCSVExport(punishments, domain, locale);
                     pce.setHeader(csvHeaders, domain, locale);
                     promise.complete(pce.getExportFile(domain, locale));

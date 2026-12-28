@@ -185,6 +185,8 @@
   "incidents.punishments.csv.header.slots": "Créneaux",
   "incidents.punishments.csv.header.start.date": "Date de début",
   "incidents.punishments.csv.header.suspended": "Sursis",
+  "incidents.punishments.csv.header.acknowledgement": "Accusé de réception",
+  "incidents.punishments.csv.acknowledged.on.behalf": "au nom de la famille",
   "incidents.punishments.csv.suspended.days": "jours",
   "incidents.punishments.csv.suspended.no": "Non",
   "incidents.punishments.csv.suspended.yes": "Oui",

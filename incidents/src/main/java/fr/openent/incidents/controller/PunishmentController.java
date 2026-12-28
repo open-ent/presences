@@ -306,7 +306,8 @@ public class PunishmentController extends ControllerHelper {
                         "incidents.punishments.csv.header.suspended",
                         "incidents.punishments.csv.header.description",
                         "incidents.punishments.csv.header.owner",
-                        "incidents.punishments.csv.header.processed"));
+                        "incidents.punishments.csv.header.processed",
+                        "incidents.punishments.csv.header.acknowledgement"));
                 PunishmentsCSVExport pce = new PunishmentsCSVExport(punishments, domain, locale);
                 pce.setRequest(request);
                 pce.setHeader(csvHeaders);

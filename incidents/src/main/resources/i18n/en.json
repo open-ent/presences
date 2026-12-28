@@ -65,6 +65,8 @@
   "incidents.exclusion.suspended.definitive": "A permanent exclusion cannot have a suspended part.",
   "incidents.exclusion.suspended.summary": "suspended",
   "incidents.punishments.csv.header.suspended": "Suspended",
+  "incidents.punishments.csv.header.acknowledgement": "Acknowledgement of receipt",
+  "incidents.punishments.csv.acknowledged.on.behalf": "on behalf of the family",
   "incidents.punishments.csv.suspended.days": "days",
   "incidents.punishments.csv.suspended.no": "No",
   "incidents.punishments.csv.suspended.yes": "Yes",
