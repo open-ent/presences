@@ -4,6 +4,8 @@ import fr.openent.incidents.constants.Actions;
 import fr.openent.incidents.enums.PunishmentsType;
 import fr.openent.incidents.security.*;
 import fr.openent.incidents.service.PunishmentTypeService;
+import fr.openent.presences.common.security.StructureParam;
+import fr.openent.presences.core.constants.Field;
 import fr.openent.incidents.service.impl.DefaultPunishmentTypeService;
 import fr.wseduc.rs.*;
 import fr.wseduc.security.ActionType;
@@ -30,12 +32,20 @@ public class PunishmentTypeController extends ControllerHelper {
     @ResourceFilter(ReadIncidentRight.class)
     @SecuredAction(value = "", type = ActionType.RESOURCE)
     public void get(final HttpServerRequest request) {
-        String structure_id = request.getParam("structure_id");
-        if (!request.params().contains("structure_id")) {
+        String structure_id = structureDemandee(request);
+        if (structure_id == null) {
             badRequest(request);
             return;
         }
         punishmentTypeService.get(structure_id, DefaultResponseHandler.arrayResponseHandler(request));
+    }
+
+    /**
+     * Établissement demandé : « structureId » (front React, ex. ?structureId=abc) ou « structure_id » (front Angular,
+     * ex. ?structure_id=abc). Même règle que ReadIncidentRight : structureId=A et structure_id=B donne null (400).
+     */
+    static String structureDemandee(HttpServerRequest request) {
+        return StructureParam.resolve(request.getParam(Field.STRUCTUREID), request.getParam(Field.STRUCTURE_ID));
     }
 
     @Post("/punishments/type")
