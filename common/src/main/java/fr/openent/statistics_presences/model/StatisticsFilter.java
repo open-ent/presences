@@ -30,6 +30,7 @@ public class StatisticsFilter {
     private Integer page;
     private Boolean rateDisplay;
     private Boolean noLatenessReason;
+    private String groupBy;
 
     @SuppressWarnings("unchecked")
     public StatisticsFilter(String structure, JsonObject body) {
@@ -44,6 +45,7 @@ public class StatisticsFilter {
         this.sanctionTypes.addAll(body.getJsonArray(StatisticsFilterField.SANCTION_TYPES, new JsonArray()).getList());
         this.exportOption = body.getString(StatisticsFilterField.EXPORT_OPTION);
         this.noLatenessReason = body.getBoolean(StatisticsFilterField.NOLATENESSREASON, false);
+        this.groupBy = body.getString(StatisticsFilterField.GROUP_BY, null);
 
         JsonObject filters = body.getJsonObject(StatisticsFilterField.FILTERS, new JsonObject());
         this.from = filters.getInteger(StatisticsFilterField.FROM, null);
@@ -164,6 +166,14 @@ public class StatisticsFilter {
         return this.end;
     }
 
+    /**
+     * Regroupement demandé : renvoie une ligne par filière d'élève (attribut « sector » du graphe) au lieu d'une
+     * ligne par élève. Exemple : {"groupBy": "sector"} donne « STMG », « Générale », « Non renseignée »...
+     */
+    public boolean groupedBySector() {
+        return StatisticsFilterField.GROUP_BY_SECTOR.equals(this.groupBy);
+    }
+
     public Boolean getNoLatenessReason() {
         return noLatenessReason;
     }
@@ -185,6 +195,8 @@ public class StatisticsFilter {
         public static final String TOTAL = "TOTAL";
         public static final String RATE = "rate";
         public static final String NOLATENESSREASON = "noLatenessReason";
+        public static final String GROUP_BY = "groupBy";
+        public static final String GROUP_BY_SECTOR = "sector";
 
         private StatisticsFilterField() {
             throw new IllegalStateException("Utility class");

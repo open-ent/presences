@@ -7,11 +7,17 @@ public class User {
     private String name;
     private String audience;
     private Value value;
+    private String sector;
 
     public User(String id, String name, String audience) {
         this.id = id;
         this.name = name;
         this.audience = audience;
+    }
+
+    public User(String id, String name, String audience, String sector) {
+        this(id, name, audience);
+        this.sector = sector;
     }
 
     public User setValue(Value value) {
@@ -21,6 +27,15 @@ public class User {
 
     public String id() {
         return this.id;
+    }
+
+    /** Filière de l'élève (attribut « sector » du graphe), ou null si elle n'est pas renseignée. */
+    public String sector() {
+        return this.sector;
+    }
+
+    public Value value() {
+        return this.value;
     }
 
     public JsonObject toJSON() {
