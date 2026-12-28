@@ -6,6 +6,8 @@ import fr.openent.presences.constants.EventStores;
 import fr.openent.presences.core.constants.*;
 import fr.openent.presences.enums.RegisterStatus;
 import fr.openent.presences.security.CreateRegisterRight;
+import fr.openent.presences.helper.RegisterSheetHelper;
+import fr.openent.presences.security.RegisterSheetRight;
 import fr.openent.presences.security.RegisterViewRight;
 import fr.openent.presences.service.*;
 import fr.openent.presences.service.impl.*;
@@ -17,12 +19,15 @@ import fr.wseduc.security.ActionType;
 import fr.wseduc.security.SecuredAction;
 import fr.wseduc.webutils.request.RequestUtils;
 import io.vertx.core.eventbus.EventBus;
+import io.vertx.core.json.JsonObject;
 import io.vertx.core.http.HttpServerRequest;
 import org.entcore.common.controller.ControllerHelper;
 import org.entcore.common.events.EventStore;
 import org.entcore.common.events.EventStoreFactory;
 import org.entcore.common.http.filter.*;
+import org.entcore.common.user.UserInfos;
 import org.entcore.common.user.UserUtils;
+import fr.openent.presences.common.service.ExportPDFService;
 
 import java.util.List;
 import java.util.Collections;
@@ -34,6 +39,7 @@ public class RegisterController extends ControllerHelper {
     private final SettingsService settingsService;
     private final EventBus eb;
     private final EventStore eventStore;
+    private final ExportPDFService exportPDFService;
 
 
     public RegisterController(CommonPresencesServiceFactory commonPresencesServiceFactory) {
@@ -41,6 +47,7 @@ public class RegisterController extends ControllerHelper {
         this.registerService = commonPresencesServiceFactory.registerService();
         this.settingsService = new DefaultSettingsService();
         this.eb = commonPresencesServiceFactory.eventBus();
+        this.exportPDFService = commonPresencesServiceFactory.exportPDFService();
         this.eventStore = EventStoreFactory.getFactory().getEventStore(Presences.class.getSimpleName());
     }
 
@@ -65,6 +72,52 @@ public class RegisterController extends ControllerHelper {
             log.error("[Presences@RegisterController] Failed to parse register identifier", e);
             badRequest(request);
         }
+    }
+
+    /**
+     * Feuille d'appel imprimable d'un cours (PDF, un tableau par page lisible, en-tête répété).
+     * Exemple : GET /presences/registers/12/export/pdf?subject=Mathématiques.
+     * Le libellé de la matière est passé par l'écran (le registre ne porte que l'identifiant de la matière).
+     */
+    @Get("/registers/:id/export/pdf")
+    @ApiDoc("Export the register sheet of a course as PDF")
+    @SecuredAction(value = "", type = ActionType.RESOURCE)
+    @ResourceFilter(RegisterSheetRight.class)
+    public void exportRegisterSheet(HttpServerRequest request) {
+        final Integer id;
+        try {
+            id = Integer.parseInt(request.params().get("id"));
+        } catch (NumberFormatException e) {
+            badRequest(request);
+            return;
+        }
+        final String subject = request.getParam("subject");
+        UserUtils.getUserInfos(eb, request, user -> registerService.get(id, either -> {
+            if (either.isLeft()) {
+                if ("404".equals(either.left().getValue())) {
+                    notFound(request);
+                } else {
+                    renderError(request);
+                }
+                return;
+            }
+            JsonObject register = either.right().getValue();
+            if (!RegisterSheetRight.canSeeStructure(user, register.getString("structure_id"))) {
+                unauthorized(request);
+                return;
+            }
+            JsonObject data = RegisterSheetHelper.buildData(register, subject);
+            String filename = "feuille_appel_" + id;
+            exportPDFService.generatePDF(filename, "pdf/register-sheet.xhtml", data)
+                    .onSuccess(pdf -> request.response()
+                            .putHeader("Content-type", "application/pdf; charset=utf-8")
+                            .putHeader("Content-Disposition", "attachment; filename=" + pdf.getName())
+                            .end(pdf.getContent()))
+                    .onFailure(err -> {
+                        log.error("[Presences@RegisterController::exportRegisterSheet] " + err.getMessage());
+                        renderError(request);
+                    });
+        }));
     }
 
     @Post("/registers")

@@ -179,3 +179,12 @@ export const isFutureCourse = (startDate: string | undefined, now: Date = new Da
 export function multipleSlotParam(isStaff: boolean, preference: boolean | undefined): boolean {
   return isStaff ? true : preference ?? true;
 }
+
+/**
+ * Adresse du PDF de la feuille d'appel d'un cours.
+ * Exemple : (12, 'Mathématiques') → « /presences/registers/12/export/pdf?subject=Math%C3%A9matiques ».
+ */
+export function registerSheetUrl(registerId: number, subjectName?: string | null): string {
+  const base = `/presences/registers/${registerId}/export/pdf`;
+  return subjectName ? `${base}?subject=${encodeURIComponent(subjectName)}` : base;
+}
