@@ -58,7 +58,7 @@ export const getGlobalStats = async (structureId: string, start: string, end: st
 };
 
 // ── Indicateurs (Global, Mensuel, Hebdomadaire) ──────────────────────────────────
-import type { IndicatorBody, IndicatorName, MonthlyAudience, PunishmentType, Reason, Slot, WeeklyRow } from './indicators';
+import type { IndicatorBody, IndicatorName, MonthlyAudience, PunishmentType, Reason, SectorRow, Slot, WeeklyRow } from './indicators';
 
 /** Réponse de l'indicateur Global : lignes élèves + totaux, taux et créneaux par type. */
 export interface GlobalResponse {
@@ -67,6 +67,8 @@ export interface GlobalResponse {
   rate: Record<string, number>;
   slots: Record<string, number>;
 }
+/** Réponse de l'indicateur Global regroupé par filière : une ligne par filière, tous les élèves d'un coup (sans pagination). */
+export interface SectorResponse { data: SectorRow[]; count: Record<string, number>; rate: Record<string, number> }
 export interface MonthlyResponse { data: MonthlyAudience[]; months?: string[] }
 export interface MonthlyGraphResponse { data: Record<string, Array<Record<string, { count: number }>>> | null; months: string[] }
 export interface WeeklyResponse { data: WeeklyRow[] }

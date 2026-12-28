@@ -99,6 +99,8 @@ export interface IndicatorBody {
   noLatenessReason: boolean;
   users: string[];
   audiences: string[];
+  /** Regroupement demandé au serveur : « sector » = une ligne par filière au lieu d'une ligne par élève. */
+  groupBy?: 'sector';
 }
 
 /** Corps commun des requêtes d'indicateur et de graphique. */
@@ -218,4 +220,25 @@ export function audienceSelection(hit: { id: string; name: string; members?: Arr
 export function addAudiences(current: Array<{ id: string; name: string }>, added: Array<{ id: string; name: string }>): Array<{ id: string; name: string }> {
   const seen = new Set(current.map((c) => c.id));
   return [...current, ...added.filter((a) => !seen.has(a.id))];
+}
+
+// ── Regroupement par filière ─────────────────────────────────────────────────────
+/** Ligne d'une filière : nombre d'élèves et total (avec taux pour les absences) par type d'événement. */
+export interface SectorRow { sector: string | null; students: number; statistics: Record<string, { count: number; rate?: number }> }
+
+/** Libellé de la filière ; les élèves sans filière renseignée forment la ligne « Non renseignée ». */
+export const sectorName = (sector: string | null | undefined): string => (sector && sector.trim() ? sector : 'Non renseignée');
+
+/** Corps de requête du regroupement par filière : mêmes critères, plus la demande de regroupement. */
+export const sectorBody = (body: IndicatorBody): IndicatorBody => ({ ...body, groupBy: 'sector' });
+
+/**
+ * Taux d'absentéisme moyen de l'ensemble des filières : moyenne des taux pondérée par le nombre d'élèves.
+ * Exemple : STMG 5 % (20 élèves) et Générale 1 % (80 élèves) donnent (5 x 20 + 1 x 80) / 100 = 1,8 %.
+ */
+export function weightedRate(rows: SectorRow[], type = 'ABSENCE_TOTAL'): number {
+  const students = rows.reduce((n, r) => n + r.students, 0);
+  if (students === 0) return 0;
+  const sum = rows.reduce((n, r) => n + (r.statistics[type]?.rate ?? 0) * r.students, 0);
+  return Math.round((sum / students) * 100) / 100;
 }

@@ -3,16 +3,17 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { api, GlobalResponse, MonthlyGraphResponse, MonthlyResponse, Person, WeeklyResponse } from '../api';
+import { api, GlobalResponse, MonthlyGraphResponse, MonthlyResponse, Person, SectorResponse, WeeklyResponse } from '../api';
 import { FilterPanel } from '../components/FilterPanel';
 import { GlobalTable } from '../components/GlobalTable';
 import { MonthlyChart } from '../components/MonthlyChart';
 import { MonthlyTable } from '../components/MonthlyTable';
 import { PersonSearch } from '../components/PersonSearch';
+import { SectorTable } from '../components/SectorTable';
 import { WeeklyGrid } from '../components/WeeklyGrid';
 import {
   absenceSelected, addAudiences, audienceSelection, exportUrl, Filters, graphSeries, indicatorBody, INDICATOR_LABEL, indicatorTypes, IndicatorName, INDICATORS, initialFilters,
-  monthLabels, monthlyTableTypes, NO_LATENESS_REASON, weeklyGrid,
+  monthLabels, monthlyTableTypes, NO_LATENESS_REASON, sectorBody, weeklyGrid,
 } from '../indicators';
 import { useStructure } from '../structure';
 import { schoolYear, statLabel, todayIso } from '../utils';
@@ -41,6 +42,7 @@ export function Statistiques() {
   const [audiences, setAudiences] = useState<Person[]>([]);
   const [display, setDisplay] = useState<Display>('TABLE');
   const [rateMode, setRateMode] = useState(false);
+  const [bySector, setBySector] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [notice, setNotice] = useState('');
 
@@ -66,6 +68,7 @@ export function Statistiques() {
   const monthlyStart = yearQuery.data?.start ?? schoolYear().start;
   const switchIndicator = (next: IndicatorName) => {
     setName(next);
+    setBySector(false);
     setDisplay('TABLE');
     setExporting(false);
     setDraft(null);
@@ -98,7 +101,13 @@ export function Statistiques() {
     queryFn: ({ pageParam }) => api.getIndicator<GlobalResponse>(structureId, 'Global', body!, pageParam),
     initialPageParam: 0,
     getNextPageParam: nextPage,
-    enabled: canQuery && name === 'Global',
+    enabled: canQuery && name === 'Global' && !bySector,
+  });
+  // Regroupement par filière : le serveur renvoie toutes les filières d'un coup (pas de page suivante).
+  const sectorQuery = useQuery({
+    queryKey: ['stats', 'Global', 'sector', structureId, key],
+    queryFn: () => api.getIndicator<SectorResponse>(structureId, 'Global', sectorBody(body!)),
+    enabled: canQuery && name === 'Global' && bySector,
   });
   const monthlyQuery = useInfiniteQuery({
     queryKey: ['stats', 'Monthly', structureId, key],
@@ -134,7 +143,7 @@ export function Statistiques() {
     onError: () => setNotice('Le recalcul a échoué.'),
   });
 
-  const active = name === 'Global' ? globalQuery : name === 'Monthly' ? (display === 'TABLE' ? monthlyQuery : graphQuery) : weeklyQuery;
+  const active = name === 'Global' ? (bySector ? sectorQuery : globalQuery) : name === 'Monthly' ? (display === 'TABLE' ? monthlyQuery : graphQuery) : weeklyQuery;
   const globalPages = globalQuery.data?.pages ?? [];
   const globalRows = globalPages.flatMap((p) => p.data);
   const lastGlobal = globalPages[globalPages.length - 1];
@@ -143,14 +152,14 @@ export function Statistiques() {
   const months = monthLabels(monthlyData);
   const graph: MonthlyGraphResponse | undefined = graphQuery.data;
   const grid = weekly && weeklyQuery.data && slotsQuery.data ? weeklyGrid(weeklyQuery.data.data, slotsQuery.data) : null;
-  const hasMore = name === 'Global' ? globalQuery.hasNextPage : name === 'Monthly' && display === 'TABLE' ? monthlyQuery.hasNextPage : false;
+  const hasMore = name === 'Global' ? !bySector && globalQuery.hasNextPage : name === 'Monthly' && display === 'TABLE' ? monthlyQuery.hasNextPage : false;
   const loadMore = () => (name === 'Global' ? globalQuery.fetchNextPage() : monthlyQuery.fetchNextPage());
   const loading = canQuery && (name === 'Weekly' ? weeklyQuery.isLoading || slotsQuery.isLoading : active.isLoading);
   const failed = [active, ...(weekly ? [slotsQuery] : [])].some((q) => q.isError);
 
   const empty =
     canQuery && !loading && !failed &&
-    (name === 'Global' ? globalRows.length === 0 : name === 'Monthly' ? (display === 'TABLE' ? monthlyData.every((a) => a.students.length === 0) : !graph || !graph.data) : !grid || grid.slots.length === 0);
+    (name === 'Global' ? (bySector ? (sectorQuery.data?.data.length ?? 0) === 0 : globalRows.length === 0) : name === 'Monthly' ? (display === 'TABLE' ? monthlyData.every((a) => a.students.length === 0) : !graph || !graph.data) : !grid || grid.slots.length === 0);
 
   const rateAvailable = name === 'Global' && settingsQuery.data?.event_recovery_method !== 'HOUR';
   const openPanel = () => { setDraft(filters); };
@@ -160,7 +169,7 @@ export function Statistiques() {
   const panelOpen = Boolean(draft);
   useEffect(() => { if (panelOpen) panelRef.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }); }, [panelOpen]);
   const applyPanel = () => { if (draft) setFilters(draft); setDraft(null); };
-  const exportDisabled = !body || weekly;
+  const exportDisabled = !body || weekly || (name === 'Global' && bySector);
 
   if (init && !structureId) {
     return (
@@ -215,6 +224,11 @@ export function Statistiques() {
         {rateAvailable && (
           <label className="mb-8">
             <input type="checkbox" data-rate checked={rateMode} onChange={(e) => setRateMode(e.target.checked)} /> {t('statistics.display.rate', { defaultValue: "Afficher le taux d'absentéisme" })}
+          </label>
+        )}
+        {name === 'Global' && (
+          <label className="mb-8" title={t('statistics.by.sector.hint', { defaultValue: "Remplace la liste des élèves par une ligne par filière (par exemple STMG, Générale), avec son nombre d'élèves et son taux d'absentéisme. Les élèves dont la filière n'est pas renseignée forment la ligne « Non renseignée »." })}>
+            <input type="checkbox" data-by-sector checked={bySector} onChange={(e) => setBySector(e.target.checked)} /> {t('statistics.by.sector', { defaultValue: 'Regrouper par filière' })}
           </label>
         )}
         {name === 'Monthly' && (
@@ -284,7 +298,15 @@ export function Statistiques() {
       )}
       {empty && <p className="text-muted" data-empty>{t('statistics.indicator.empty.state', { defaultValue: 'Aucune donnée pour ces critères.' })}</p>}
 
-      {name === 'Global' && globalRows.length > 0 && lastGlobal && filters && (
+      {name === 'Global' && bySector && (
+        <p className="text-muted" data-sector-hint>
+          {t('statistics.by.sector.explain', { defaultValue: "Une ligne par filière. Le taux d'absentéisme d'une filière est le total de ses absences, divisé par le nombre de demi-journées de la période et par le nombre de ses élèves. Exemple : 4 absences, 40 demi-journées et 2 élèves donnent 5 %." })}
+        </p>
+      )}
+      {name === 'Global' && bySector && sectorQuery.data && sectorQuery.data.data.length > 0 && filters && (
+        <SectorTable rows={sectorQuery.data.data} types={types} rateMode={rateMode} studentsTotal={sectorQuery.data.count?.STUDENTS ?? sectorQuery.data.data.reduce((n, r) => n + r.students, 0)} />
+      )}
+      {name === 'Global' && !bySector && globalRows.length > 0 && lastGlobal && filters && (
         <GlobalTable
           rows={globalRows} totals={{ count: lastGlobal.count ?? {}, rate: lastGlobal.rate ?? {}, slots: lastGlobal.slots ?? {} }}
           types={types} rateMode={rateMode} hourDetail={filters.hourDetail} busy={refreshMut.isPending} onRefresh={(id) => refreshMut.mutate(id)}

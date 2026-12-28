@@ -66,4 +66,11 @@ public class StatisticsFilterTest {
         filter.setPage(0);
         ctx.assertEquals(filter.page(), 0);
     }
+
+    @Test
+    public void testRegroupementParFiliereSeulementSiDemande(TestContext ctx) {
+        ctx.assertFalse(new StatisticsFilter("structureId", filterJsonObject_1).groupedBySector());
+        ctx.assertTrue(new StatisticsFilter("structureId", filterJsonObject_1.copy().put("groupBy", "sector")).groupedBySector());
+        ctx.assertFalse(new StatisticsFilter("structureId", filterJsonObject_1.copy().put("groupBy", "autre")).groupedBySector());
+    }
 }

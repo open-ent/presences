@@ -8,6 +8,7 @@ import fr.openent.statistics_presences.StatisticsPresences;
 import fr.openent.statistics_presences.bean.User;
 import fr.openent.statistics_presences.bean.global.GlobalSearch;
 import fr.openent.statistics_presences.bean.global.GlobalValue;
+import fr.openent.statistics_presences.bean.global.SectorGrouping;
 import fr.openent.statistics_presences.indicator.Indicator;
 import fr.openent.statistics_presences.indicator.IndicatorGeneric;
 import fr.openent.statistics_presences.model.StatisticsFilter;
@@ -38,6 +39,8 @@ public class Global extends Indicator {
 
     @Override
     public void search(StatisticsFilter filter, Handler<AsyncResult<JsonObject>> handler) {
+        // Regroupement par filière : tous les élèves sont nécessaires au calcul, la pagination est donc ignorée.
+        if (filter.groupedBySector()) filter.setPage(null);
         setSearchSettings(filter)
                 .compose(this::searchProcess)
                 .onComplete(handler);
@@ -166,6 +169,10 @@ public class Global extends Indicator {
                         promise.handle(Future.failedFuture(ar.cause()));
                     } else {
                         GlobalSearch completedSearch = ar.result();
+                        if (completedSearch.filter().groupedBySector()) {
+                            promise.complete(SectorGrouping.group(completedSearch.users(), completedSearch.totalHalfDays()));
+                            return;
+                        }
                         promise.handle(Future.succeededFuture(completedSearch.users().stream().map(User::toJSON).collect(Collectors.toList())));
                     }
                 });
@@ -404,7 +411,7 @@ public class Global extends Indicator {
         Promise<GlobalSearch> promise = Promise.promise();
         JsonObject params = new JsonObject();
         String query = matchUsersFromProvidedAudiencesQuery(search, params);
-        query += "RETURN (u.lastName + ' ' + u.firstName) as name, g.name as audience, u.id as id " +
+        query += "RETURN (u.lastName + ' ' + u.firstName) as name, g.name as audience, u.id as id, u.sector as sector " +
                 "ORDER BY audience ASC, name ASC ";
 
         if (search.filter().page() != null)
@@ -678,7 +685,7 @@ public class Global extends Indicator {
         Promise<GlobalSearch> promise = Promise.promise();
         JsonObject params = new JsonObject();
         String query = matchUserInClassQuery(search, users, params);
-        query += "RETURN (u.lastName + ' ' + u.firstName) as name, c.name as audience, u.id as id " +
+        query += "RETURN (u.lastName + ' ' + u.firstName) as name, c.name as audience, u.id as id, u.sector as sector " +
                 "ORDER BY audience ASC, name ASC ";
 
         if (search.filter().page() != null)
@@ -722,7 +729,7 @@ public class Global extends Indicator {
             JsonArray result = either.right().getValue();
             for (int i = 0; i < result.size(); i++) {
                 JsonObject user = result.getJsonObject(i);
-                users.add(new User(user.getString("id"), user.getString("name"), user.getString("audience")));
+                users.add(new User(user.getString("id"), user.getString("name"), user.getString("audience"), user.getString("sector")));
             }
 
             search.setUsers(users);
