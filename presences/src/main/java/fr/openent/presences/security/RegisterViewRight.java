@@ -12,9 +12,10 @@ import org.entcore.common.user.UserInfos;
 public class RegisterViewRight implements ResourcesProvider {
     @Override
     public void authorize(HttpServerRequest request, Binding binding, UserInfos user, Handler<Boolean> handler) {
-        String structure = request.getParam(Field.STRUCTUREID);
-        structure = structure != null ? structure : request.getParam(Field.STRUCTURE_ID);
-        structure = structure != null ? structure : request.getParam(Field.STRUCTURE);
+        // Les traitements lisent « structure » (GET /courses) ou « structureId » (GET /structures/:structureId/registers/forgotten) :
+        // le contrôle doit porter sur la même valeur. Exemple : structureId=A&structure=B est refusé (contrôle sur A, traitement sur B).
+        // « structure_id » n'est lu par aucun traitement de ces routes ni envoyé par un appelant : il n'est plus pris en compte.
+        String structure = StructureParam.resolve(request.getParam(Field.STRUCTUREID), request.getParam(Field.STRUCTURE));
         // Le super-admin plateforme n'est pas forcément rattaché à l'établissement consulté ;
         // sans ce contournement, le dashboard Pilotage lui est inaccessible.
         handler.handle(
