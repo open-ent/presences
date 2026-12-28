@@ -162,6 +162,19 @@ public interface AbsenceService {
     Future<Boolean> absencesDansEtablissements(List<Long> absenceIds, List<String> structureIds);
 
     /**
+     * Vrai si le motif est utilisable pour TOUTES les absences EXISTANTES parmi absenceIds : motif de l'établissement de l'absence,
+     * ou motif global (structure_id = '-1', ex. « présent dans l'établissement »). Un identifiant d'absence inexistant ne compte pas.
+     * Exemple : motif 3 de l'établissement F, absence 7 de A → faux.
+     */
+    Future<Boolean> motifDesEtablissementsDesAbsences(Long reasonId, List<Long> absenceIds);
+
+    /**
+     * Vrai si l'absence (si elle existe) est bien celle de cet élève.
+     * Exemple : absence 7 de l'élève E1, studentId = E2 → faux.
+     */
+    Future<Boolean> absenceDeLEleve(Long absenceId, String studentId);
+
+    /**
      * delete absence
      *
      * @param absenceId absence identifier used to delete absence

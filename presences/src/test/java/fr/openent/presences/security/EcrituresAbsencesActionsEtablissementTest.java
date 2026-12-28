@@ -53,6 +53,10 @@ public class EcrituresAbsencesActionsEtablissementTest {
         absenceCtrl = new AbsenceController(f);
         actionCtrl = new ActionController(actions);
         eventCtrl = new EventController(f);
+        // Motif et élève de l'absence : contrôlés à part dans EcrituresMotifsEleveOwnerTest.
+        when(absences.motifDesEtablissementsDesAbsences(any(), any())).thenReturn(Future.succeededFuture(true));
+        when(absences.absenceDeLEleve(any(), any())).thenReturn(Future.succeededFuture(true));
+        when(events.motifDesEtablissementsDesEvenements(any(), any())).thenReturn(Future.succeededFuture(true));
         // Les routes à schéma (follow, restore) passent par le validateur : simulé, il répond « ok » (les corps ci-dessous suivent les schémas).
         io.vertx.core.eventbus.EventBus bus = mock(io.vertx.core.eventbus.EventBus.class);
         doAnswer(inv -> {

@@ -42,6 +42,8 @@ public class EcrituresEvenementsEtablissementTest {
         when(f.eventService()).thenReturn(service);
         controleur = new EventController(f);
         retards = new LatenessEventController(f);
+        // Le motif est de l'établissement : contrôlé à part dans EcrituresMotifsEleveOwnerTest.
+        when(service.motifDesEtablissementsDesEvenements(any(), any())).thenReturn(Future.succeededFuture(true));
     }
 
     // ── requête de périmètre ──
