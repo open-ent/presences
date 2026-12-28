@@ -91,7 +91,26 @@ public class PunishmentsCSVExport extends CSVExport {
         }
         line += punishment.getJsonObject("owner").getString("displayName") + SEPARATOR;
         line += getProcessed(punishment.getBoolean("processed")) + SEPARATOR;
+        line += getAcknowledgement(punishment) + SEPARATOR;
         return line + EOL;
+    }
+
+    /**
+     * Colonne « Accusé de réception » : date, nom de la personne, et mention « au nom de la famille » si le personnel
+     * l'a saisi. Vide si la punition n'a pas été accusée.
+     * Exemples : « 12/03/2026 08:05 - Jeanne Martin » (accusé par la famille) ;
+     * « 12/03/2026 08:05 - Paul Durand (au nom de la famille) » (saisi par la vie scolaire).
+     */
+    private String getAcknowledgement(JsonObject punishment) {
+        String at = punishment.getString("acknowledged_at");
+        if (at == null) return " ";
+        String result = DateHelper.getDateString(at, DateHelper.MONGO_FORMAT, "dd/MM/yyyy HH:mm");
+        String name = punishment.getString("acknowledged_by_name");
+        if (name != null && !name.trim().isEmpty()) result += " - " + name.trim();
+        if (Boolean.TRUE.equals(punishment.getBoolean("acknowledged_on_behalf"))) {
+            result += " (" + I18n.getInstance().translate("incidents.punishments.csv.acknowledged.on.behalf", domain, locale) + ")";
+        }
+        return result;
     }
 
     private String getSuspension(Integer punishmentCategoryId, JsonObject fields) {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { attachmentUrl, attachmentsOf, formatSize, exclusionDays, isDefinitiveType, createBody, emptyForm, fieldsSummary, formError, listParams, processBody, suspendedDaysValue } from './punishments';
+import { acknowledgementLabel, acknowledgementOf, attachmentUrl, attachmentsOf, formatSize, exclusionDays, isDefinitiveType, createBody, emptyForm, fieldsSummary, formError, listParams, processBody, suspendedDaysValue } from './punishments';
 
 const form = (over = {}) => ({ ...emptyForm('s1'), typeId: 4, categoryId: 1 as const, studentIds: ['e1'], ...over });
 
@@ -145,5 +145,25 @@ describe('punishments (édition, absences, filtres)', () => {
       expect(formatSize(1572864)).toBe('1,5 Mo');
       expect(attachmentUrl('p1', 'f1')).toBe('/incidents/punishments/p1/attachments/f1');
     });
+  });
+});
+
+describe('accusé de réception', () => {
+  const fr = (d?: string) => (d ? d.slice(8, 10) + '/' + d.slice(5, 7) + '/' + d.slice(0, 4) : '');
+
+  it("rien tant que personne n'a pris connaissance", () => {
+    expect(acknowledgementOf({})).toBeNull();
+    expect(acknowledgementLabel(null, fr)).toBeNull();
+  });
+
+  it('accusé donné par la famille', () => {
+    const a = acknowledgementOf({ acknowledged_at: '2026-03-12 08:05:00', acknowledged_by_name: 'Claire Martin', acknowledged_on_behalf: false });
+    expect(a).toEqual({ at: '2026-03-12 08:05:00', byName: 'Claire Martin', onBehalf: false });
+    expect(acknowledgementLabel(a, fr)).toBe('Pris connaissance le 12/03/2026');
+  });
+
+  it("accusé saisi par le personnel : l'auteur est mentionné", () => {
+    const a = acknowledgementOf({ acknowledged_at: '2026-03-12 08:05:00', acknowledged_by_name: 'Paul Durand', acknowledged_on_behalf: true });
+    expect(acknowledgementLabel(a, fr)).toBe('Saisi par Paul Durand le 12/03/2026 (au nom de la famille)');
   });
 });

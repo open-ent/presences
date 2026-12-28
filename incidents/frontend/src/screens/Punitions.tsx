@@ -8,7 +8,7 @@ import { api } from '../api';
 import { QueryErrors } from '../components/QueryErrors';
 import { StudentSearch } from '../components/StudentSearch';
 import { Pager } from '../components/Pager';
-import { Attachment, audienceSelection, attachmentUrl, formatSize, MAX_ATTACHMENTS, MAX_ATTACHMENT_BYTES, CATEGORY_LABEL, CategoryId, PunishmentForm, ProcessFilter, absenceStatus, anomalyStudents, emptyForm, emptySlot, exclusionDays, isDefinitiveType, formError, formFromPunishment, listParams } from '../punishments';
+import { Attachment, acknowledgementLabel, audienceSelection, attachmentUrl, formatSize, MAX_ATTACHMENTS, MAX_ATTACHMENT_BYTES, CATEGORY_LABEL, CategoryId, PunishmentForm, ProcessFilter, absenceStatus, anomalyStudents, emptyForm, emptySlot, exclusionDays, isDefinitiveType, formError, formFromPunishment, listParams } from '../punishments';
 import { canCreateType, useRights } from '../rights';
 import { useStructure } from '../structure';
 import { dateFr, schoolYear } from '../utils';
@@ -92,6 +92,7 @@ export function Punitions() {
 
   const invalidate = () => qc.invalidateQueries({ queryKey: ['incidents', 'punishments'] });
   const processMut = useMutation({ mutationFn: (v: { p: (typeof punishments)[number]; value: boolean }) => api.setPunishmentProcessed(v.p.raw, v.value), onSuccess: invalidate });
+  const acknowledgeMut = useMutation({ mutationFn: (v: { id: string }) => api.acknowledgePunishmentOnBehalf(v.id), onSuccess: invalidate });
   const deleteMut = useMutation({ mutationFn: (v: { p: (typeof punishments)[number]; all: boolean }) => (v.all ? api.deletePunishmentGroup(v.p.raw) : api.deletePunishment(v.p.raw)), onSuccess: invalidate });
   const createMut = useMutation({
     mutationFn: () => (form.editing ? api.updatePunishment(form) : api.createPunishment(form)),
@@ -467,6 +468,7 @@ export function Punitions() {
                 <th>{t('incidents.punishment.details', { defaultValue: 'Détail' })}</th>
                 <th>{t('incidents.description', { defaultValue: 'Description' })}</th>
                 <th>{t('incidents.punishment.processed', { defaultValue: 'Traité' })}</th>
+                <th>{t('incidents.punishment.acknowledgement', { defaultValue: 'Accusé de réception' })}</th>
                 {canManage && <th />}
               </tr>
             </thead>
@@ -498,6 +500,27 @@ export function Punitions() {
                         onChange={() => processMut.mutate({ p, value: !p.processed })}
                       />
                     ) : (p.processed ? t('incidents.yes', { defaultValue: 'Oui' }) : t('incidents.no', { defaultValue: 'Non' }))}
+                  </td>
+                  <td data-acknowledgement={p.id}>
+                    {p.acknowledgement ? acknowledgementLabel(p.acknowledgement, dateFr) : (
+                      <>
+                        <span className="text-muted">{t('incidents.punishment.acknowledgement.none', { defaultValue: 'Pas encore pris connaissance' })}</span>
+                        {rights.acknowledgePunishment && (
+                          <div>
+                            <button
+                              type="button"
+                              className="btn btn-outline-primary btn-sm mt-4"
+                              data-acknowledge-on-behalf={p.id}
+                              disabled={acknowledgeMut.isPending}
+                              onClick={() => acknowledgeMut.mutate({ id: p.id })}
+                            >
+                              {t('incidents.punishment.acknowledgement.onbehalf', { defaultValue: "Saisir l'accusé au nom de la famille" })}
+                            </button>
+                            <p className="text-muted m-0" data-acknowledgement-help>{t('incidents.punishment.acknowledgement.onbehalf.help', { defaultValue: "À utiliser quand la famille a pris connaissance de la punition autrement que sur le site. Exemple : un parent l'a confirmé par téléphone. Votre nom et la date sont enregistrés ; un accusé déjà donné par la famille n'est jamais remplacé." })}</p>
+                          </div>
+                        )}
+                      </>
+                    )}
                   </td>
                   {canManage && (
                     <td className="text-nowrap">

@@ -25,6 +25,7 @@ public class Incidents extends BaseServer {
     public static final String MANAGE_INCIDENT = "incidents.incident.manage";
     public static final String SANCTION_CREATE = "incidents.sanction.create";
     public static final String PUNISHMENT_CREATE = "incidents.punishment.create";
+    public static final String PUNISHMENT_ACKNOWLEDGE = "incidents.punishment.acknowledge";
     public static final String PUNISHMENTS_VIEW = "incidents.punishments.view";
     public static final String SANCTIONS_VIEW = "incidents.sanction.view";
     public static final String STUDENT_EVENTS_VIEW = "presences.student.events.view";

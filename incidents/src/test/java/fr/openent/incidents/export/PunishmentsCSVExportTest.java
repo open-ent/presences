@@ -47,4 +47,27 @@ public class PunishmentsCSVExportTest {
         Assert.assertNotEquals(withSuspension, without);
         Assert.assertTrue(detention.trim().isEmpty());
     }
+
+    @Test
+    public void acknowledgementColumnIsLastAndFilledOnlyWhenAcknowledged() {
+        JsonObject none = punishment(3, new JsonObject());
+        String[] noneCells = cells(none);
+        // Dernière cellule réelle : avant elle, « Traité » ; la ligne se termine par un séparateur.
+        String emptyAck = noneCells[noneCells.length - 2];
+        Assert.assertTrue(emptyAck.trim().isEmpty());
+
+        JsonObject byFamily = punishment(3, new JsonObject())
+                .put("acknowledged_at", "2026-11-03 08:05:00").put("acknowledged_by_name", "Jeanne Martin")
+                .put("acknowledged_on_behalf", false);
+        String[] familyCells = cells(byFamily);
+        Assert.assertEquals(noneCells.length, familyCells.length);
+        Assert.assertEquals("03/11/2026 08:05 - Jeanne Martin", familyCells[familyCells.length - 2]);
+
+        JsonObject byStaff = punishment(3, new JsonObject())
+                .put("acknowledged_at", "2026-11-03 08:05:00").put("acknowledged_by_name", "Paul Durand")
+                .put("acknowledged_on_behalf", true);
+        String staffCell = cells(byStaff)[noneCells.length - 2];
+        Assert.assertTrue(staffCell.startsWith("03/11/2026 08:05 - Paul Durand ("));
+        Assert.assertTrue(staffCell.endsWith(")"));
+    }
 }

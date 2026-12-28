@@ -6,6 +6,10 @@ import fr.openent.incidents.enums.*;
 import fr.openent.incidents.export.PunishmentsCSVExport;
 import fr.openent.incidents.helper.PunishmentAttachmentDeposits;
 import fr.openent.incidents.helper.PunishmentAttachmentHelper;
+import fr.openent.incidents.helper.PunishmentAcknowledgementHelper;
+import fr.openent.incidents.helper.PunishmentAcknowledgements;
+import fr.openent.incidents.security.punishment.PunishmentAcknowledgeFamilyRight;
+import fr.openent.incidents.security.punishment.PunishmentAcknowledgeStaffRight;
 import fr.openent.incidents.security.punishment.PunishmentAttachmentViewRight;
 import fr.openent.incidents.security.punishment.PunishmentsManageRight;
 import fr.openent.incidents.security.punishment.PunishmentsViewRight;
@@ -144,6 +148,35 @@ public class PunishmentController extends ControllerHelper {
                 });
     }
 
+    @Put("/punishments/:id/acknowledge")
+    @ApiDoc("Acknowledge receipt of a punishment (student or one of his/her guardians); the first acknowledgement is kept")
+    @SecuredAction(value = "", type = ActionType.RESOURCE)
+    @ResourceFilter(PunishmentAcknowledgeFamilyRight.class)
+    @Trace(Actions.INCIDENT_PUNISHMENT_UPDATE)
+    public void acknowledge(final HttpServerRequest request) {
+        acknowledge(request, false);
+    }
+
+    @Put("/punishments/:id/acknowledge/staff")
+    @ApiDoc("Record the acknowledgement of a punishment on behalf of the family (staff with the acknowledge right)")
+    @SecuredAction(value = "", type = ActionType.RESOURCE)
+    @ResourceFilter(PunishmentAcknowledgeStaffRight.class)
+    @Trace(Actions.INCIDENT_PUNISHMENT_UPDATE)
+    public void acknowledgeOnBehalf(final HttpServerRequest request) {
+        acknowledge(request, true);
+    }
+
+    private void acknowledge(HttpServerRequest request, boolean onBehalf) {
+        String punishmentId = request.params().get(Field.ID);
+        UserUtils.getUserInfos(eb, request, user -> PunishmentAcknowledgements
+                .record(punishmentId, PunishmentAcknowledgementHelper.build(user, onBehalf, new java.util.Date()))
+                .onSuccess(result -> renderJson(request, result))
+                .onFailure(error -> {
+                    log.error("[Incidents@PunishmentController::acknowledge] " + error.getMessage());
+                    renderError(request);
+                }));
+    }
+
     @Post("/punishments")
     @ApiDoc("Create punishment")
     @SecuredAction(value = "", type = ActionType.RESOURCE)
@@ -273,7 +306,8 @@ public class PunishmentController extends ControllerHelper {
                         "incidents.punishments.csv.header.suspended",
                         "incidents.punishments.csv.header.description",
                         "incidents.punishments.csv.header.owner",
-                        "incidents.punishments.csv.header.processed"));
+                        "incidents.punishments.csv.header.processed",
+                        "incidents.punishments.csv.header.acknowledgement"));
                 PunishmentsCSVExport pce = new PunishmentsCSVExport(punishments, domain, locale);
                 pce.setRequest(request);
                 pce.setHeader(csvHeaders);
