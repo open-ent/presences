@@ -117,6 +117,8 @@
   "massmailing.init.2d.template.sms.1.content": "Bonjour, votre enfant [NOM ENFANT] a été en retard le [DATE DERNIER RETARD]. Merci de régulariser ce retard au plus vite. La Vie Scolaire",
   "massmailing.init.2d.template.sms.1.name": "Quotidien Retard SMS",
   "massmailing.lateness.none": "Sans motif",
+  "massmailing.bulletin.mail.body": "Bonjour,\n\nVous trouverez en pièce jointe le bulletin de {0} pour la période « {1} ».",
+  "massmailing.bulletin.mail.subject": "Bulletin de {0} - {1}",
   "massmailing.mail.subject": "{0} - Vie scolaire",
   "massmailing.massmail.mail": "Envoyer mail",
   "massmailing.massmail.multiple.punishments": "Générer autant de courriers qu'il y a de punitions/sanctions par élève. Ex: un élève a 10 punitions, le publipostage enverra 10 courriers.",

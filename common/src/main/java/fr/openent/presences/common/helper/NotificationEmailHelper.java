@@ -162,28 +162,42 @@ public class NotificationEmailHelper {
     /** Envoie un e-mail déjà rendu, avec ses pièces jointes éventuelles. */
     public Future<Void> sendToAll(RenderedEmail email, List<String> recipients, JsonArray attachments) {
         if (recipients == null || recipients.isEmpty() || emailSender == null) return Future.succeededFuture();
-        String from = email.from(emailSender);
         List<Future<Void>> futures = new ArrayList<>();
         for (String recipient : recipients) {
-            Promise<Void> promise = Promise.promise();
-            futures.add(promise.future());
-            io.vertx.core.Handler<io.vertx.core.AsyncResult<io.vertx.core.eventbus.Message<JsonObject>>> handler = event -> {
-                if (event.failed()) {
-                    log.error("[Presences@NotificationEmailHelper] Échec d'envoi à " + recipient, event.cause());
-                } else if ("error".equals(event.result().body().getString("status"))) {
-                    log.error("[Presences@NotificationEmailHelper] Échec d'envoi à " + recipient + " : "
-                            + event.result().body().getString("message", ""));
-                }
-                promise.complete();
-            };
-            if (attachments == null) {
-                emailSender.sendEmail(null, recipient, from, null, null, email.subject, email.html, null, false, handler);
-            } else {
-                emailSender.sendEmail(null, recipient, from, null, null, email.subject, attachments, email.html, null,
-                        false, null, handler);
-            }
+            // Un échec unitaire est journalisé sans interrompre les autres envois.
+            futures.add(send(email, recipient, attachments).recover(err -> {
+                log.error("[Presences@NotificationEmailHelper] Échec d'envoi à " + recipient + " : " + err.getMessage());
+                return Future.succeededFuture();
+            }));
         }
         return Future.join(futures).mapEmpty();
+    }
+
+    /**
+     * Envoie un e-mail déjà rendu à UN destinataire, avec ses pièces jointes éventuelles
+     * ({@code {name, content}}, contenu en base64). Contrairement à {@link #sendToAll}, l'échec est
+     * rendu à l'appelant, qui peut ainsi le compter (ex. : bulletins envoyés aux responsables).
+     */
+    public Future<Void> send(RenderedEmail email, String recipient, JsonArray attachments) {
+        if (emailSender == null) return Future.failedFuture("emailSender indisponible");
+        Promise<Void> promise = Promise.promise();
+        String from = email.from(emailSender);
+        io.vertx.core.Handler<io.vertx.core.AsyncResult<io.vertx.core.eventbus.Message<JsonObject>>> handler = event -> {
+            if (event.failed()) {
+                promise.fail(event.cause());
+            } else if ("error".equals(event.result().body().getString("status"))) {
+                promise.fail(event.result().body().getString("message", "erreur d'envoi"));
+            } else {
+                promise.complete();
+            }
+        };
+        if (attachments == null) {
+            emailSender.sendEmail(null, recipient, from, null, null, email.subject, email.html, null, false, handler);
+        } else {
+            emailSender.sendEmail(null, recipient, from, null, null, email.subject, attachments, email.html, null,
+                    false, null, handler);
+        }
+        return promise.future();
     }
 
     /** Gabarit {@code email_templates/<key>} fusionné sur les défauts ; les défauts seuls si Mongo ne répond pas. */
