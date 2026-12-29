@@ -17,17 +17,36 @@ public class Mailing implements Cloneable {
     private String fileId;
     private Metadata metadata;
     private String created;
+    /** Période, auteur et fichier d'un bulletin envoyé par courriel ; null pour un publipostage classique. */
+    private JsonObject bulletin;
+
+    /**
+     * Extrait des métadonnées du journal ce qui décrit un bulletin (source « BULLETIN »), par exemple
+     * {"period":"Trimestre 1","author_name":"Dubois Marc","file_name":"bulletin.pdf"}.
+     */
+    static JsonObject bulletinDetails(String metadata) {
+        if (metadata == null) return null;
+        JsonObject raw = new JsonObject(metadata);
+        if (!"BULLETIN".equals(raw.getString("source"))) return null;
+        return new JsonObject()
+                .put("period", raw.getString("period", ""))
+                .put("author_name", raw.getString("author_name", ""))
+                .put("file_name", raw.getString("file_name", ""));
+    }
 
     public Mailing(JsonObject mailing) {
         this.id = mailing.getInteger("id", null);
         this.student = new Student(mailing.getString("student_id", null));
-        this.mailingEvent = new MailingEvent(new JsonObject(mailing.getString("mailing_event")));
+        // Un envoi de bulletin n'a aucune ligne d'événement : la jointure externe renvoie alors null.
+        String event = mailing.getString("mailing_event");
+        this.mailingEvent = new MailingEvent(event != null ? new JsonObject(event) : new JsonObject());
         this.recipient = new User(mailing.getString("recipient_id", null), mailing.getString("recipient", null));
         this.structureId = mailing.getString("structure_id", null);
         this.type = mailing.getString("type", null);
         this.content = mailing.getString("content", null);
         this.fileId = mailing.getString("file_id", null);
         this.metadata = new Metadata(mailing.getString("metadata"));
+        this.bulletin = bulletinDetails(mailing.getString("metadata"));
         this.created = mailing.getString("created", null);
     }
 
@@ -46,6 +65,7 @@ public class Mailing implements Cloneable {
                 .put("content", this.content)
                 .put("file_id", this.fileId)
                 .put("metadata", this.metadata.toJsonObject())
+                .put("bulletin", this.bulletin)
                 .put("created", created);
     }
 

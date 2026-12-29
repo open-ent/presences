@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { api } from '../api';
-import { dateFr, typeLabel, schoolYear } from '../utils';
+import { dateFr, mailingSummary, schoolYear, withDetail } from '../utils';
 import { Pager } from '../components/Pager';
 import { useStructure } from '../structure';
 
@@ -77,9 +77,9 @@ export function Historique() {
                 <tr key={m.id ?? i}>
                   <td>{dateFr(m.created)}</td>
                   <td>{m.type ?? '—'}</td>
-                  <td>{(m.event_types ?? []).map(typeLabel).join(', ') || '—'}</td>
-                  <td>{m.student?.name ?? '—'}{m.student?.className ? ` (${m.student.className})` : ''}</td>
-                  <td>{m.recipient?.name ?? '—'}{m.recipient?.contact ? ` — ${m.recipient.contact}` : ''}</td>
+                  <td>{mailingSummary(m)}</td>
+                  <td>{withDetail(m.student?.displayName, m.student?.classeName)}</td>
+                  <td>{withDetail(m.recipient?.displayName, m.recipient?.info)}</td>
                 </tr>
               ))}
             </tbody>

@@ -162,7 +162,22 @@ public class DefaultBulletinMailServiceTest {
 
     @Test
     public void requeteIncompleteRefusee(TestContext ctx) {
-        service.send(new JsonObject().put("structure", "S1")).onComplete(ctx.asyncAssertFailure());
+        service.send(new JsonObject().put("bulletins", new JsonArray())).onComplete(ctx.asyncAssertFailure());
+    }
+
+    @Test
+    public void aucunBulletinMaisEtablissementActifRepondActifSansRienEnvoyer(TestContext ctx) {
+        service.send(request()).onComplete(ctx.asyncAssertSuccess(report -> {
+            ctx.assertFalse(report.getBoolean("disabled"));
+            ctx.assertTrue(report.getJsonArray("sent").isEmpty());
+            ctx.assertTrue(gateway.sends.isEmpty());
+        }));
+    }
+
+    @Test
+    public void aucunBulletinEtEtablissementDesactiveRepondDesactive(TestContext ctx) {
+        gateway.enabled = false;
+        service.send(request()).onComplete(ctx.asyncAssertSuccess(report -> ctx.assertTrue(report.getBoolean("disabled"))));
     }
 
     @Test

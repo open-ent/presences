@@ -78,12 +78,17 @@ export const getAnomalies = async (structureId: string, type: MassmailingType, s
 export interface Mailing {
   id?: number;
   type?: string;
-  event_types?: string[];
+  /** Événement rattaché à l'envoi ; ses champs sont vides pour un bulletin. */
+  mailing_event?: { event_type?: string | null };
   created?: string;
   owner?: { displayName?: string } | string;
-  student?: { name?: string; className?: string };
-  recipient?: { name?: string; contact?: string };
+  /** Le serveur écrit bien « classeName ». */
+  student?: { displayName?: string | null; classeName?: string | null };
+  /** `info` : adresse ou numéro utilisé pour l'envoi. */
+  recipient?: { displayName?: string | null; info?: string | null };
   content?: string;
+  /** Présent seulement pour un bulletin envoyé par courriel. */
+  bulletin?: { period?: string; author_name?: string; file_name?: string } | null;
 }
 
 interface MailingsResponse {

@@ -44,12 +44,17 @@ public class DefaultBulletinMailService implements BulletinMailService {
     public Future<JsonObject> send(JsonObject request) {
         final String structure = request.getString("structure");
         final JsonArray bulletins = request.getJsonArray("bulletins", new JsonArray());
-        if (structure == null || bulletins.isEmpty()) {
-            return Future.failedFuture("structure et bulletins obligatoires");
+        if (structure == null) {
+            return Future.failedFuture("structure obligatoire");
         }
         return gateway.isEnabled(structure).compose(enabled -> {
             if (!Boolean.TRUE.equals(enabled)) {
                 return Future.succeededFuture(report(true, new JsonArray(), new JsonArray(), new JsonArray()));
+            }
+            // Liste vide (aucun bulletin généré) : rien à envoyer, mais le réglage de l'établissement a bien été lu,
+            // donc « disabled: false » veut dire « envoi activé » et non « réglage non consulté ».
+            if (bulletins.isEmpty()) {
+                return Future.succeededFuture(report(false, new JsonArray(), new JsonArray(), new JsonArray()));
             }
             List<String> studentIds = new ArrayList<>();
             for (int i = 0; i < bulletins.size(); i++) studentIds.add(bulletins.getJsonObject(i).getString("student_id"));
