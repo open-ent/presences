@@ -6,10 +6,12 @@ import { useTranslation } from 'react-i18next';
 import { api } from '../api';
 import { AudienceSearch, PickedAudience } from '../components/AudienceSearch';
 import { Pager } from '../components/Pager';
+import { SummonLink } from '../components/SummonLink';
 import { PickedStudent, StudentSearch } from '../components/StudentSearch';
 import { EventFilters, EventKind, FollowedFilter, KIND_TYPE_ID, RegularizedFilter, exportUrl, filterParams, hasNothingToLoad, toggleKind } from '../eventFilters';
 import { dateFr, heure, schoolYear, visibleByLabel } from '../utils';
 import { useStructure } from '../structure';
+import { distinctStudents } from '../summons';
 
 const KINDS: Array<{ kind: EventKind; label: string }> = [
   { kind: 'absence', label: 'Absences' },
@@ -205,6 +207,7 @@ export function Regularisation() {
         <button type="button" className="btn btn-outline-primary" data-apply-reason disabled={selectedCount === 0 || busy} onClick={() => reasonMut.mutate({ ids: selected.filter((e) => e.typeId === 1 || e.typeId === 2).map((e) => e.id), reasonId: bulkReason === '' ? null : Number(bulkReason) })}>
           {t('presences.reason.apply', { defaultValue: 'Appliquer le motif' })} ({selectedCount})
         </button>
+        <SummonLink students={distinctStudents(selected)} origin="LIST" count />
         <span className="ms-auto">
           <a className="btn btn-outline-primary me-8" data-export="CSV" href={exportUrl(filters, 'CSV')}>{t('presences.export.csv', { defaultValue: 'Exporter (CSV)' })}</a>
           <a className="btn btn-outline-primary" data-export="PDF" href={exportUrl(filters, 'PDF')}>{t('presences.export.pdf', { defaultValue: 'Exporter (PDF)' })}</a>
@@ -280,9 +283,12 @@ export function Regularisation() {
                   </td>
                   <td>
                     {e.typeId === 1 ? (
-                      <button type="button" className="btn btn-outline-primary btn-sm" data-actions={e.id} onClick={() => setActionFor(actionFor === e.id ? null : e.id)}>
-                        {t('presences.actions.open', { defaultValue: 'Suivi' })}
-                      </button>
+                      <div className="d-flex gap-8">
+                        <button type="button" className="btn btn-outline-primary btn-sm" data-actions={e.id} onClick={() => setActionFor(actionFor === e.id ? null : e.id)}>
+                          {t('presences.actions.open', { defaultValue: 'Suivi' })}
+                        </button>
+                        <SummonLink students={distinctStudents([e])} origin="ABSENCE" originId={String(e.id)} className="btn-sm" />
+                      </div>
                     ) : '—'}
                   </td>
                 </tr>

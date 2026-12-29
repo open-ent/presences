@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { api } from '../api';
 import { visibleByLabel, schoolYear } from '../utils';
 import { QueryErrors } from '../components/QueryErrors';
+import { SummonLink } from '../components/SummonLink';
 import { StudentSearch } from '../components/StudentSearch';
 import { useStructure } from '../structure';
 
@@ -87,7 +88,10 @@ export function Absences() {
 
           {/* Liste des absences */}
           <section className="card p-16 flex-grow-1" style={{ minWidth: 320 }}>
-            <h2 style={{ fontSize: 18 }} className="mb-12">{t('presences.absences.list', { defaultValue: 'Absences de l’élève' })}</h2>
+            <div className="d-flex gap-12 justify-content-between align-items-start mb-12">
+              <h2 style={{ fontSize: 18 }} className="mb-0">{t('presences.absences.list', { defaultValue: 'Absences de l’élève' })}</h2>
+              <SummonLink students={[{ id: studentId, name: studentName }]} origin="ABSENCE" className="btn-sm" />
+            </div>
             {absencesQuery.isLoading && <p>{t('presences.loading', { defaultValue: 'Chargement…' })}</p>}
             {!absencesQuery.isLoading && !absencesQuery.isError && (absencesQuery.data ?? []).length === 0 && <p className="text-muted mb-0">{t('presences.absences.empty', { defaultValue: 'Aucune absence enregistrée.' })}</p>}
             {(absencesQuery.data ?? []).length > 0 && (

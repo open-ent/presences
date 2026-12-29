@@ -8,6 +8,7 @@ import { AlertType, ALERT_TYPES_LIST, addAudiences, audienceSelection, alertKey,
 import { api } from '../api';
 import { AudienceSearch, PickedAudience } from '../components/AudienceSearch';
 import { QueryErrors } from '../components/QueryErrors';
+import { SummonLink } from '../components/SummonLink';
 import { PickedStudent, StudentSearch } from '../components/StudentSearch';
 import { useStructure } from '../structure';
 import { alerteLabel, jour, schoolYear } from '../utils';
@@ -98,6 +99,7 @@ export function Alertes() {
           <a className={`btn btn-outline-primary${chosen.length === 0 ? ' disabled' : ''}`} data-punish aria-disabled={chosen.length === 0} href={chosen.length === 0 ? undefined : punishLink(selectedStudents(alerts, selected))}>
             {t('presences.alerts.punish', { defaultValue: 'Punition / sanction' })}
           </a>
+          <SummonLink students={selectedStudents(alerts, selected)} origin="LIST" count />
           <button type="button" className="btn btn-primary" data-reset disabled={chosen.length === 0 || resetMut.isPending} onClick={() => resetMut.mutate()}>
             {t('presences.reset', { defaultValue: 'Remettre à zéro' })}
           </button>
