@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { dateFr, totalCount, typeLabel, schoolYear, todayIso, mailingSummary } from './utils';
+import { dateFr, totalCount, typeLabel, schoolYear, todayIso, mailingSummary, withDetail } from './utils';
 
 describe('typeLabel', () => {
   it('traduit les types connus', () => {
@@ -52,10 +52,21 @@ describe('mailingSummary', () => {
   it('décrit un bulletin sans période ni auteur', () => {
     expect(mailingSummary({ bulletin: {} })).toBe('Bulletin');
   });
-  it('liste les types d\'événements d\'un publipostage classique', () => {
-    expect(mailingSummary({ event_types: ['LATENESS'] })).toBe('Retards');
+  it('affiche le type d\'événement d\'un publipostage classique', () => {
+    expect(mailingSummary({ bulletin: null, mailing_event: { event_type: 'LATENESS' } })).toBe('Retards');
   });
   it('affiche un tiret sans événement', () => {
-    expect(mailingSummary({})).toBe('—');
+    expect(mailingSummary({ mailing_event: { event_type: null } })).toBe('—');
+  });
+});
+
+describe('withDetail', () => {
+  it('joint le nom et la précision', () => {
+    expect(withDetail('Bernard Léa', '4ème-1')).toBe('Bernard Léa (4ème-1)');
+  });
+  it('affiche ce qui est connu, sinon un tiret', () => {
+    expect(withDetail('Bernard Léa', null)).toBe('Bernard Léa');
+    expect(withDetail(null, 'parent@exemple.fr')).toBe('parent@exemple.fr');
+    expect(withDetail()).toBe('—');
   });
 });

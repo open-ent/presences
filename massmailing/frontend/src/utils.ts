@@ -40,16 +40,23 @@ export function schoolYear(ref: Date = new Date()): { start: string; end: string
 /**
  * Texte de la colonne « Événements » de l'historique : pour un bulletin envoyé par courriel, la
  * période et l'auteur de l'envoi (« Bulletin — Trimestre 1, envoyé par Dubois Marc »), sinon les
- * types d'événements du publipostage.
+ * type d'événement du publipostage (« Retards »).
  */
 export function mailingSummary(m: {
-  event_types?: string[];
-  bulletin?: { period?: string; author_name?: string };
+  mailing_event?: { event_type?: string | null };
+  bulletin?: { period?: string; author_name?: string } | null;
 }): string {
   if (m.bulletin) {
     const period = m.bulletin.period ? ` — ${m.bulletin.period}` : '';
     const author = m.bulletin.author_name ? `, envoyé par ${m.bulletin.author_name}` : '';
     return `Bulletin${period}${author}`;
   }
-  return (m.event_types ?? []).map(typeLabel).join(', ') || '—';
+  const type = m.mailing_event?.event_type;
+  return type ? typeLabel(type) : '—';
+}
+
+/** Nom suivi d'une précision facultative : « Bernard Léa (4ème-1) », ou la précision seule si le nom manque. */
+export function withDetail(name?: string | null, detail?: string | null): string {
+  if (name && detail) return `${name} (${detail})`;
+  return name || detail || '—';
 }
