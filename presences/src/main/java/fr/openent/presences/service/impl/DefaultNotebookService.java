@@ -37,6 +37,22 @@ public class DefaultNotebookService implements NotebookService {
         return type == null || TYPES.contains(type);
     }
 
+    /** Message affiché quand le même type de défaut est déjà saisi pour l'élève le même jour. */
+    public static final String DOUBLON_MESSAGE = "Ce type de défaut de carnet est déjà enregistré pour cet élève à cette date.";
+
+    /**
+     * Remplace l'erreur SQL brute d'une violation d'unicité par un message clair ; les autres erreurs restent inchangées.
+     * Exemple : « ERROR: duplicate key value violates unique constraint "forgotten_notebook_unique" » → DOUBLON_MESSAGE.
+     */
+    static String messageClair(String erreur) {
+        if (erreur != null && (erreur.contains("duplicate key") || erreur.contains("violates unique constraint"))) return DOUBLON_MESSAGE;
+        return erreur;
+    }
+
+    private static Handler<Either<String, JsonObject>> messageClair(Handler<Either<String, JsonObject>> handler) {
+        return result -> handler.handle(result.isLeft() ? new Either.Left<>(messageClair(result.left().getValue())) : result);
+    }
+
     @Override
     public void get(String studentId, String startDate, String endDate, Handler<Either<String, JsonArray>> handler) {
         getStudentNotebooks(studentId, startDate, endDate, null, null, null, false, result -> {
@@ -144,7 +160,7 @@ public class DefaultNotebookService implements NotebookService {
         params.add(notebookBody.getString("structureId"));
         params.add(notebookBody.getString("type", DEFAULT_TYPE));
         params.add(userId == null ? (Object) null : userId);
-        Sql.getInstance().prepared(query, params, SqlResult.validUniqueResultHandler(handler));
+        Sql.getInstance().prepared(query, params, SqlResult.validUniqueResultHandler(messageClair(handler)));
     }
 
     @Override
@@ -154,7 +170,7 @@ public class DefaultNotebookService implements NotebookService {
         params.add(notebookBody.getString("date"));
         params.add(notebookBody.getString("type"));
         params.add(notebookId);
-        Sql.getInstance().prepared(query, params, SqlResult.validUniqueResultHandler(handler));
+        Sql.getInstance().prepared(query, params, SqlResult.validUniqueResultHandler(messageClair(handler)));
     }
 
     @Override

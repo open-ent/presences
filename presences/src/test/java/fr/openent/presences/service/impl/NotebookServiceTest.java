@@ -29,6 +29,14 @@ public class NotebookServiceTest {
     }
 
     @Test
+    public void doublon_messageClairAuLieuDeLErreurSql() {
+        Assert.assertEquals(DefaultNotebookService.DOUBLON_MESSAGE,
+                DefaultNotebookService.messageClair("ERROR: duplicate key value violates unique constraint \"forgotten_notebook_unique\""));
+        Assert.assertEquals("connexion perdue", DefaultNotebookService.messageClair("connexion perdue"));
+        Assert.assertNull(DefaultNotebookService.messageClair(null));
+    }
+
+    @Test
     public void creation_gardeTypeEtSaisisseur() throws Exception {
         sql = new SqlCapture(null);
         new DefaultNotebookService().create(corps("MISSING_SIGNATURE"), "u1", r -> { });
