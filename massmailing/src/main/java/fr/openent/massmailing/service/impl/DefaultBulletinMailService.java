@@ -9,10 +9,12 @@ import io.vertx.core.logging.Logger;
 import io.vertx.core.logging.LoggerFactory;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 public class DefaultBulletinMailService implements BulletinMailService {
     private static final Logger LOGGER = LoggerFactory.getLogger(DefaultBulletinMailService.class);
@@ -22,7 +24,7 @@ public class DefaultBulletinMailService implements BulletinMailService {
         /** L'établissement a-t-il activé l'envoi des bulletins par e-mail ? (absence de réglage = non) */
         Future<Boolean> isEnabled(String structure);
 
-        /** Responsables ayant une adresse : lignes {@code student_id}, {@code student_name}, {@code id}, {@code contact}. */
+        /** Responsables ayant une adresse : lignes {@code student_id}, {@code student_name}, {@code id}, {@code external_id}, {@code contact}. */
         Future<JsonArray> relatives(List<String> studentIds);
 
         /** Habille le message comme les autres courriers du publipostage, puis l'envoie à UN destinataire. */
@@ -56,34 +58,46 @@ public class DefaultBulletinMailService implements BulletinMailService {
             if (bulletins.isEmpty()) {
                 return Future.succeededFuture(report(false, new JsonArray(), new JsonArray(), new JsonArray()));
             }
-            List<String> studentIds = new ArrayList<>();
-            for (int i = 0; i < bulletins.size(); i++) studentIds.add(bulletins.getJsonObject(i).getString("student_id"));
-            return gateway.relatives(studentIds).compose(rows -> sendAll(request, groupRecipients(rows)));
+            final Map<String, List<JsonObject>> bulletinsByStudent = new LinkedHashMap<>();
+            for (int i = 0; i < bulletins.size(); i++) {
+                JsonObject bulletin = bulletins.getJsonObject(i);
+                bulletinsByStudent.computeIfAbsent(bulletin.getString("student_id"), k -> new ArrayList<>()).add(bulletin);
+            }
+            return gateway.relatives(new ArrayList<>(bulletinsByStudent.keySet()))
+                    .compose(rows -> sendAll(request, bulletinsByStudent, rowsByStudent(rows)));
         });
     }
 
-    private Future<JsonObject> sendAll(JsonObject request, Map<String, List<JsonObject>> recipientsByStudent) {
-        final JsonArray bulletins = request.getJsonArray("bulletins");
+    private Future<JsonObject> sendAll(JsonObject request, Map<String, List<JsonObject>> bulletinsByStudent,
+                                       Map<String, List<JsonObject>> relativesByStudent) {
         final JsonArray sent = new JsonArray();
         final JsonArray withoutContact = new JsonArray();
         final JsonArray failed = new JsonArray();
+        final JsonArray notAddressed = new JsonArray();
         // Un envoi à la fois : un bulletin pèse quelques centaines de ko, la file d'envoi de l'ENT n'est pas saturée.
         Future<Void> chain = Future.succeededFuture();
-        for (int i = 0; i < bulletins.size(); i++) {
-            final JsonObject bulletin = bulletins.getJsonObject(i);
-            final String studentId = bulletin.getString("student_id");
-            final List<JsonObject> recipients = recipientsByStudent.getOrDefault(studentId, new ArrayList<>());
-            if (recipients.isEmpty()) {
+        for (Map.Entry<String, List<JsonObject>> entry : bulletinsByStudent.entrySet()) {
+            final String studentId = entry.getKey();
+            final List<JsonObject> relatives = relativesByStudent.getOrDefault(studentId, new ArrayList<>());
+            if (relatives.isEmpty()) {
                 withoutContact.add(studentId);
                 continue;
             }
             final JsonArray addresses = new JsonArray();
-            for (JsonObject recipient : recipients) {
-                chain = chain.compose(v -> sendOne(request, bulletin, recipient)
+            final Set<String> planned = new HashSet<>();
+            for (JsonObject relative : relatives) {
+                final String contact = relative.getString("contact");
+                final JsonObject bulletin = bulletinFor(entry.getValue(), relative.getString("external_id"));
+                if (bulletin == null) {
+                    notAddressed.add(new JsonObject().put("student_id", studentId).put("recipient", contact));
+                    continue;
+                }
+                // Deux parents à la même adresse électronique : un seul message, sauf si chacun a son propre bulletin.
+                if (!planned.add(contact.toLowerCase(Locale.ROOT) + '|' + entry.getValue().indexOf(bulletin))) continue;
+                chain = chain.compose(v -> sendOne(request, bulletin, relative)
                         .map(ok -> {
-                            if (ok) addresses.add(recipient.getString("contact"));
-                            else failed.add(new JsonObject().put("student_id", studentId)
-                                    .put("recipient", recipient.getString("contact")));
+                            if (ok) addresses.add(contact);
+                            else failed.add(new JsonObject().put("student_id", studentId).put("recipient", contact));
                             return (Void) null;
                         }));
             }
@@ -92,7 +106,21 @@ public class DefaultBulletinMailService implements BulletinMailService {
                 return (Void) null;
             });
         }
-        return chain.map(v -> report(false, sent, withoutContact, failed));
+        return chain.map(v -> report(false, sent, withoutContact, failed).put("notAddressed", notAddressed));
+    }
+
+    /**
+     * Bulletin d'un responsable : le sien (parents à deux adresses, le bulletin porte son adresse), sinon le bulletin
+     * commun, sinon aucun. Exemple : bulletins [pour p2] -> null pour p1, jamais celui de p2.
+     */
+    static JsonObject bulletinFor(List<JsonObject> bulletins, String externalId) {
+        JsonObject common = null;
+        for (JsonObject bulletin : bulletins) {
+            String recipient = bulletin.getString("relative_external_id");
+            if (recipient != null && recipient.equals(externalId)) return bulletin;
+            if (recipient == null && common == null) common = bulletin;
+        }
+        return common;
     }
 
     /** Envoie puis journalise ; {@code false} si l'envoi a échoué (rien n'est alors journalisé). */
@@ -141,25 +169,16 @@ public class DefaultBulletinMailService implements BulletinMailService {
                 .put("author_name", author.getString("name"));
     }
 
-    /**
-     * Responsables joignables par élève, sans doublon d'adresse (deux parents qui partagent la même
-     * adresse ne reçoivent qu'un message), adresses vides écartées.
-     */
-    static Map<String, List<JsonObject>> groupRecipients(JsonArray rows) {
+    /** Responsables joignables par élève, adresses vides écartées. */
+    static Map<String, List<JsonObject>> rowsByStudent(JsonArray rows) {
         Map<String, List<JsonObject>> byStudent = new LinkedHashMap<>();
-        Map<String, List<String>> seen = new LinkedHashMap<>();
         for (int i = 0; i < rows.size(); i++) {
             JsonObject row = rows.getJsonObject(i);
             String contact = row.getString("contact");
             if (contact == null || contact.trim().isEmpty()) continue;
-            String studentId = row.getString("student_id");
-            String key = contact.trim().toLowerCase(Locale.ROOT);
-            List<String> addresses = seen.computeIfAbsent(studentId, k -> new ArrayList<>());
-            if (addresses.contains(key)) continue;
-            addresses.add(key);
-            byStudent.computeIfAbsent(studentId, k -> new ArrayList<>())
-                    .add(new JsonObject().put("id", row.getString("id")).put("contact", contact.trim())
-                            .put("student_name", row.getString("student_name", "")));
+            byStudent.computeIfAbsent(row.getString("student_id"), k -> new ArrayList<>())
+                    .add(new JsonObject().put("id", row.getString("id")).put("external_id", row.getString("external_id"))
+                            .put("contact", contact.trim()).put("student_name", row.getString("student_name", "")));
         }
         return byStudent;
     }

@@ -36,7 +36,7 @@ public class DefaultBulletinMailGateway implements DefaultBulletinMailService.Ga
         Promise<JsonArray> promise = Promise.promise();
         String query = "MATCH (u:User)-[:RELATED]->(r:User) WHERE u.id IN $students " +
                 "AND r.email IS NOT NULL AND r.email <> '' " +
-                "RETURN DISTINCT u.id AS student_id, r.id AS id, r.email AS contact, (u.firstName + ' ' + u.lastName) AS student_name";
+                "RETURN DISTINCT u.id AS student_id, r.id AS id, r.externalId AS external_id, r.email AS contact, (u.firstName + ' ' + u.lastName) AS student_name";
         Neo4j.getInstance().execute(query, new JsonObject().put("students", new JsonArray(studentIds)),
                 Neo4jResult.validResultHandler(event -> {
                     if (event.isLeft()) promise.fail(event.left().getValue());

@@ -12,7 +12,6 @@ import org.junit.runner.RunWith;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 
 /** Envoi des bulletins aux responsables : réglage, destinataires, pièce jointe, échecs, journal. */
 @RunWith(VertxUnitRunner.class)
@@ -152,12 +151,57 @@ public class DefaultBulletinMailServiceTest {
     }
 
     @Test
-    public void uneAdresseCommuneNeRecoitQuUnMessage() {
-        JsonArray rows = new JsonArray()
+    public void uneAdresseCommuneNeRecoitQuUnMessage(TestContext ctx) {
+        gateway.relatives = new JsonArray()
                 .add(relative("E1", "P1", "Famille@test.invalid"))
                 .add(relative("E1", "P2", "famille@test.invalid"));
-        Map<String, List<JsonObject>> grouped = DefaultBulletinMailService.groupRecipients(rows);
-        org.junit.Assert.assertEquals(1, grouped.get("E1").size());
+        service.send(request("E1")).onComplete(ctx.asyncAssertSuccess(report -> ctx.assertEquals(1, gateway.sends.size())));
+    }
+
+    /** Parents à deux adresses postales : un bulletin par responsable, celui de l'autre porte son adresse. */
+    private static JsonObject addressed(String student, String externalId) {
+        return new JsonObject().put("student_id", student).put("file_name", "pour-" + externalId + ".pdf").put("content", "UERG")
+                .put("relative_external_id", externalId);
+    }
+
+    @Test
+    public void chaqueResponsableRecoitSonBulletin(TestContext ctx) {
+        gateway.relatives = new JsonArray()
+                .add(relative("E1", "P1", "mere@test.invalid").put("external_id", "X1"))
+                .add(relative("E1", "P2", "pere@test.invalid").put("external_id", "X2"));
+        JsonObject request = request().put("bulletins", new JsonArray().add(addressed("E1", "X2")).add(addressed("E1", "X1")));
+        service.send(request).onComplete(ctx.asyncAssertSuccess(report -> {
+            ctx.assertEquals(2, gateway.sends.size());
+            for (JsonObject send : gateway.sends) {
+                String expected = "mere@test.invalid".equals(send.getString("recipient")) ? "pour-X1.pdf" : "pour-X2.pdf";
+                ctx.assertEquals(expected, send.getJsonArray("attachments").getJsonObject(0).getString("name"));
+            }
+            ctx.assertEquals(1, report.getJsonArray("sent").size());
+        }));
+    }
+
+    @Test
+    public void leBulletinDeLAutreResponsableNePartJamais(TestContext ctx) {
+        gateway.relatives = new JsonArray()
+                .add(relative("E1", "P1", "mere@test.invalid").put("external_id", "X1"))
+                .add(relative("E1", "P2", "pere@test.invalid").put("external_id", "X2"));
+        JsonObject request = request().put("bulletins", new JsonArray().add(addressed("E1", "X2")));
+        service.send(request).onComplete(ctx.asyncAssertSuccess(report -> {
+            ctx.assertEquals(1, gateway.sends.size());
+            ctx.assertEquals("pere@test.invalid", gateway.sends.get(0).getString("recipient"));
+            ctx.assertEquals(new JsonArray().add(new JsonObject().put("student_id", "E1").put("recipient", "mere@test.invalid")),
+                    report.getJsonArray("notAddressed"));
+            ctx.assertTrue(report.getJsonArray("withoutContact").isEmpty());
+        }));
+    }
+
+    @Test
+    public void adresseElectroniqueCommuneMaisDeuxBulletinsDeuxMessages(TestContext ctx) {
+        gateway.relatives = new JsonArray()
+                .add(relative("E1", "P1", "famille@test.invalid").put("external_id", "X1"))
+                .add(relative("E1", "P2", "famille@test.invalid").put("external_id", "X2"));
+        JsonObject request = request().put("bulletins", new JsonArray().add(addressed("E1", "X1")).add(addressed("E1", "X2")));
+        service.send(request).onComplete(ctx.asyncAssertSuccess(report -> ctx.assertEquals(2, gateway.sends.size())));
     }
 
     @Test
