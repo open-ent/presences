@@ -457,27 +457,9 @@ public class DefaultRegisterService extends DBService implements RegisterService
         CompositeFuture.join(personnelFuture.future(), courseFuture.future()).onComplete(asyncResult -> {
             String personnelId = "created by cron";
             if (asyncResult.failed()) {
-                String message = String.format("[Presences@%s::createStructureCoursesRegister] Something " +
-                                "wrong in createStructureCourseRegister sequence : %s", this.getClass().getSimpleName(),
-                        asyncResult.cause().getMessage());
-                LOGGER.error(message, asyncResult.cause());
-                // If course future failed, then throw an error
-                if (courseFuture.future().failed()) {
-                    message = String.format("[Presences@%s::createStructureCoursesRegister] Failed to retrieve " +
-                            "courses : %s", this.getClass().getSimpleName(), courseFuture.future().cause());
-                    LOGGER.error(message, courseFuture.future().cause());
-                    handler.handle(Future.failedFuture("Courses recovery failed: " + courseFuture.future().cause()));
+                if (traiterEchecSequence(asyncResult.cause(), courseFuture.future(), personnelFuture.future(),
+                        structureId, handler)) {
                     return;
-                }
-
-                // In case of personnel future fail, do not throw any error: registers are still
-                // created with the "created by cron" fallback owner. This is a benign condition
-                // (structure without CPE nor direction personnel), logged at WARN to avoid noise.
-                if (personnelFuture.future().failed()) {
-                    message = String.format("[Presences@%s::createStructureCoursesRegister] No valid personnel " +
-                            "(CPE or direction) found for structure %s, registers created with fallback owner",
-                            this.getClass().getSimpleName(), structureId);
-                    LOGGER.warn(message);
                 }
             } else {
                 if (!personnelFuture.future().result().isEmpty()){
@@ -521,6 +503,38 @@ public class DefaultRegisterService extends DBService implements RegisterService
 
         listCoursesFuture(structureId, startDate, endDate, startTime, endTime, crossDateFilter, FutureHelper.handlerJsonArray(courseFuture));
         getFirstCounsellorId(structureId, personnelFuture);
+    }
+
+    /**
+     * Journalise l'échec de la lecture des cours et/ou de la recherche du personnel d'un établissement.
+     * Lecture des cours en échec : erreur réelle (2 lignes ERROR, le traitement s'arrête sur l'échec).
+     * Personnel introuvable seul : situation bénigne, les appels sont créés avec le propriétaire de secours
+     * « created by cron » ; un WARN suffit. Avant ce correctif l'ERROR « Something wrong in
+     * createStructureCourseRegister sequence » était aussi écrit dans ce cas, toutes les 30 minutes
+     * (ex. 29/12/2026 : école sans personnel rattaché).
+     *
+     * @return true si le traitement de l'établissement doit s'arrêter (cours illisibles)
+     */
+    boolean traiterEchecSequence(Throwable causeSequence, Future<JsonArray> cours, Future<String> personnel,
+                                 String structureId, Handler<AsyncResult<JsonObject>> handler) {
+        if (cours.failed()) {
+            String message = String.format("[Presences@%s::createStructureCoursesRegister] Something " +
+                            "wrong in createStructureCourseRegister sequence : %s", this.getClass().getSimpleName(),
+                    causeSequence.getMessage());
+            LOGGER.error(message, causeSequence);
+            message = String.format("[Presences@%s::createStructureCoursesRegister] Failed to retrieve " +
+                    "courses : %s", this.getClass().getSimpleName(), cours.cause());
+            LOGGER.error(message, cours.cause());
+            handler.handle(Future.failedFuture("Courses recovery failed: " + cours.cause()));
+            return true;
+        }
+        if (personnel.failed()) {
+            String message = String.format("[Presences@%s::createStructureCoursesRegister] No valid personnel " +
+                            "(CPE or direction) found for structure %s, registers created with fallback owner",
+                    this.getClass().getSimpleName(), structureId);
+            LOGGER.warn(message);
+        }
+        return false;
     }
 
     private void createRegisterFuture(JsonObject result, Course course, JsonObject register, Promise<JsonObject> promise,
@@ -571,8 +585,11 @@ public class DefaultRegisterService extends DBService implements RegisterService
     private void getFirstCounsellorId(String structureId, Handler<AsyncResult<String>> handler) {
         // Resolve a valid personnel to own the cron-created registers, by decreasing priority:
         //   1. a CPE (function E0030), then
-        //   2. a member of the DIRECTION function group, then
-        //   3. the local administrator (AdminLocal).
+        //   2. a member of the DIRECTION function group (second degré: FunctionGroup 'DIRECTION-Func'), then
+        //   3. a member of the direction group of a primary school (DirectionGroup, filter 'Direction',
+        //      source AAF1D: the headteacher is a Teacher profile there, 147 structures in production,
+        //      64 of them without any 'DIRECTION-Func' group, so the direction was never found), then
+        //   4. the local administrator (AdminLocal).
         // A previous version chained DIRECTION as an OPTIONAL MATCH on the mandatory CPE match
         // (dead fallback) and used the wrong function group filter ("DIRECTION" instead of
         // "DIRECTION-Func"), so the fallback never resolved anyone.
@@ -589,8 +606,10 @@ public class DefaultRegisterService extends DBService implements RegisterService
                 "WITH s, collect(cpe.id)[0] AS cpeId " +
                 "OPTIONAL MATCH (s)<-[:DEPENDS]-(:FunctionGroup {filter:'DIRECTION-Func'})<-[:IN]-(dir:User) " +
                 "WITH s, cpeId, collect(dir.id)[0] AS dirId " +
+                "OPTIONAL MATCH (s)<-[:DEPENDS]-(:DirectionGroup)<-[:IN]-(dirEcole:User) " +
+                "WITH s, cpeId, dirId, collect(dirEcole.id)[0] AS dirEcoleId " +
                 "OPTIONAL MATCH (s)<-[:DEPENDS]-(:FunctionGroup {filter:'AdminLocal'})<-[:IN]-(adml:User) " +
-                "WITH coalesce(cpeId, dirId, collect(adml.id)[0]) AS id " +
+                "WITH coalesce(cpeId, dirId, dirEcoleId, collect(adml.id)[0]) AS id " +
                 "WHERE id IS NOT NULL " +
                 "RETURN id";
 

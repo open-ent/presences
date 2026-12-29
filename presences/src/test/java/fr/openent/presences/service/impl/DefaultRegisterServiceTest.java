@@ -5,6 +5,8 @@ import fr.openent.presences.Presences;
 import fr.openent.presences.db.DB;
 import fr.openent.presences.db.DBService;
 import fr.openent.presences.service.*;
+import io.vertx.core.AsyncResult;
+import io.vertx.core.Future;
 import io.vertx.core.Handler;
 import io.vertx.core.Vertx;
 import io.vertx.core.json.*;
@@ -22,7 +24,13 @@ import org.mockito.internal.util.reflection.*;
 import org.mockito.stubbing.Answer;
 import org.powermock.reflect.*;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
+
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 
 import static org.mockito.Mockito.mock;
 
@@ -87,8 +95,10 @@ public class DefaultRegisterServiceTest extends DBService {
                 "WITH s, collect(cpe.id)[0] AS cpeId " +
                 "OPTIONAL MATCH (s)<-[:DEPENDS]-(:FunctionGroup {filter:'DIRECTION-Func'})<-[:IN]-(dir:User) " +
                 "WITH s, cpeId, collect(dir.id)[0] AS dirId " +
+                "OPTIONAL MATCH (s)<-[:DEPENDS]-(:DirectionGroup)<-[:IN]-(dirEcole:User) " +
+                "WITH s, cpeId, dirId, collect(dirEcole.id)[0] AS dirEcoleId " +
                 "OPTIONAL MATCH (s)<-[:DEPENDS]-(:FunctionGroup {filter:'AdminLocal'})<-[:IN]-(adml:User) " +
-                "WITH coalesce(cpeId, dirId, collect(adml.id)[0]) AS id " +
+                "WITH coalesce(cpeId, dirId, dirEcoleId, collect(adml.id)[0]) AS id " +
                 "WHERE id IS NOT NULL " +
                 "RETURN id";
 
@@ -125,4 +135,78 @@ public class DefaultRegisterServiceTest extends DBService {
         registerService.updateStatus(1, 2, null);
     }
 
+
+    @Test
+    public void laDirectionDUneEcoleEstTrouveeEtPasseAvantLAdministrateurLocal(TestContext ctx) throws Exception {
+        // Régression du 29/12/2026 : École du Halage-Pontivy (UAI 0000006E) a un groupe de direction de type
+        // DirectionGroup (source AAF1D) et aucun groupe FunctionGroup « DIRECTION-Func » : 64 établissements
+        // en production sont dans ce cas, leur direction n'était jamais trouvée par la recherche.
+        final String[] requete = new String[1];
+        Mockito.doAnswer((Answer<Void>) invocation -> {
+            requete[0] = invocation.getArgument(0);
+            // Neo4jRest répond avec l'objet JSON brut : la façade Neo4j l'enveloppe ensuite dans un message.
+            ((Handler<JsonObject>) invocation.getArgument(2)).handle(new JsonObject().put("status", "ok")
+                    .put("result", new JsonArray().add(new JsonObject().put("id", "directeur-ecole"))));
+            return null;
+        }).when(neo4jRest).execute(Mockito.anyString(), Mockito.any(JsonObject.class), Mockito.any(Handler.class));
+
+        final String[] resolu = new String[1];
+        Whitebox.invokeMethod(registerService, "getFirstCounsellorId", "structureId",
+                (Handler<AsyncResult<String>>) resultat -> resolu[0] = resultat.result());
+
+        ctx.assertEquals("directeur-ecole", resolu[0]);
+        final String q = requete[0];
+        ctx.assertTrue(q.contains("(s)<-[:DEPENDS]-(:DirectionGroup)<-[:IN]-(dirEcole:User)"),
+                "la direction d'une école (DirectionGroup) doit être cherchée");
+        // Ordre de priorité : conseiller principal d'éducation, direction du second degré, direction d'école, administrateur local
+        ctx.assertTrue(q.contains("coalesce(cpeId, dirId, dirEcoleId, collect(adml.id)[0])"));
+        ctx.assertTrue(q.indexOf("FunctionGroup {filter:'DIRECTION-Func'}") < q.indexOf("DirectionGroup")
+                && q.indexOf("DirectionGroup") < q.indexOf("filter:'AdminLocal'"));
+    }
+
+    /** Capte les messages écrits par le journal du service (Vert.x écrit ici via SLF4J/logback). */
+    private static List<ILoggingEvent> capterJournal(Runnable action) {
+        final ch.qos.logback.classic.Logger journal = (ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory
+                .getLogger(DefaultRegisterService.class.getName());
+        final ListAppender<ILoggingEvent> capteur = new ListAppender<>();
+        capteur.start();
+        journal.addAppender(capteur);
+        try {
+            action.run();
+        } finally {
+            journal.detachAppender(capteur);
+        }
+        return capteur.list;
+    }
+
+    @Test
+    public void unEtablissementSansPersonnelEstJournaliseEnAvertissementSeulement(TestContext ctx) {
+        // Régression du 29/12/2026 : l'ERROR « Something wrong in createStructureCourseRegister sequence » était écrit
+        // toutes les 30 minutes pour un établissement sans conseiller principal d'éducation ni direction (cas bénin).
+        final boolean[] arret = new boolean[1];
+        final List<ILoggingEvent> journal = capterJournal(() -> arret[0] = ((DefaultRegisterService) registerService)
+                .traiterEchecSequence(new Exception("No CPE, direction nor local admin personnel found"),
+                        Future.succeededFuture(new JsonArray()), Future.failedFuture("aucun personnel"),
+                        "0263f043-564a-421f-9641-49652a3c2dd8", resultat -> ctx.fail("le traitement ne doit pas s'arrêter")));
+
+        ctx.assertFalse(arret[0], "sans personnel, les appels sont quand même créés (propriétaire de secours)");
+        ctx.assertEquals(0L, journal.stream().filter(r -> r.getLevel() == Level.ERROR).count(),
+                "aucun ERROR pour un établissement sans personnel");
+        ctx.assertEquals(1L, journal.stream().filter(r -> r.getLevel() == Level.WARN).count());
+    }
+
+    @Test
+    public void lEchecDeLaLectureDesCoursResteJournaliseEnErreur(TestContext ctx) {
+        final boolean[] arret = new boolean[1];
+        final List<AsyncResult<JsonObject>> reponses = new ArrayList<>();
+        final List<ILoggingEvent> journal = capterJournal(() -> arret[0] = ((DefaultRegisterService) registerService)
+                .traiterEchecSequence(new Exception("lecture des cours impossible"),
+                        Future.failedFuture("lecture des cours impossible"), Future.succeededFuture("directeur"),
+                        "structureId", reponses::add));
+
+        ctx.assertTrue(arret[0], "les cours illisibles arrêtent le traitement de l'établissement");
+        ctx.assertEquals(2L, journal.stream().filter(r -> r.getLevel() == Level.ERROR).count());
+        ctx.assertEquals(1, reponses.size());
+        ctx.assertTrue(reponses.get(0).failed());
+    }
 }
