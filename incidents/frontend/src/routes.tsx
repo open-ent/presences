@@ -1,6 +1,8 @@
 import { Navigate, RouteObject, createHashRouter, useLocation, useParams } from 'react-router-dom';
 
+import { Convocations } from './screens/Convocations';
 import { Incidents } from './screens/Incidents';
+import { MesConvocations } from './screens/MesConvocations';
 import { Punitions } from './screens/Punitions';
 import { Root } from './screens/Root';
 
@@ -24,6 +26,9 @@ export const routes: RouteObject[] = [
       { path: 'incidents', element: <Legacy to="/" /> },
       { path: 'punishment/sanction', element: <Legacy to="/punitions" /> },
       { path: 'punitions', element: <Punitions /> },
+      // Formulaire prérempli : #/convocations?students=id~nom&origin=ABSENCE&origin_id=12 (voir summonsPrefill)
+      { path: 'convocations', element: <Convocations /> },
+      { path: 'mes-convocations', element: <MesConvocations /> },
     ],
   },
 ];

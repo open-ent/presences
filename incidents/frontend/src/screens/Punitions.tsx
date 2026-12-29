@@ -1,7 +1,7 @@
 import { useEdificeClient } from '@open-ent/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
-import { useLocation, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 
 import { api } from '../api';
@@ -11,6 +11,8 @@ import { Pager } from '../components/Pager';
 import { Attachment, acknowledgementLabel, audienceSelection, attachmentUrl, formatSize, MAX_ATTACHMENTS, MAX_ATTACHMENT_BYTES, CATEGORY_LABEL, CategoryId, PunishmentForm, ProcessFilter, absenceStatus, anomalyStudents, emptyForm, emptySlot, exclusionDays, isDefinitiveType, formError, formFromPunishment, listParams } from '../punishments';
 import { canCreateType, useRights } from '../rights';
 import { useStructure } from '../structure';
+import { useSummonsLabel } from '../components/useSummonsLabel';
+import { summonsLink } from '../summons';
 import { dateFr, schoolYear } from '../utils';
 
 const FORM_ERRORS: Record<string, string> = {
@@ -37,6 +39,7 @@ export function Punitions() {
   const qc = useQueryClient();
   const { structureId } = useStructure();
   const rights = useRights();
+  const summonsLabel = useSummonsLabel();
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   // Noms des élèves choisis (la recherche serveur ne rend que les résultats du moment).
@@ -527,6 +530,15 @@ export function Punitions() {
                       <button type="button" className="btn btn-outline-primary btn-sm me-8" data-edit={p.id} onClick={() => openEdit(p)}>
                         {t('incidents.edit', { defaultValue: 'Modifier' })}
                       </button>
+                      {p.raw.student?.id && (
+                        <Link
+                          className="btn btn-outline-primary btn-sm me-8"
+                          data-summon={p.id}
+                          to={summonsLink({ students: [{ id: p.raw.student.id, name: p.studentName }], origin: p.raw.type?.type === 'SANCTION' ? 'SANCTION' : 'PUNISHMENT', originId: p.id, structureId })}
+                        >
+                          {summonsLabel('summon')}
+                        </Link>
+                      )}
                       <button
                         type="button"
                         className="btn btn-outline-danger btn-sm"
