@@ -28,4 +28,17 @@ public class SummonsNotifierTest {
         assertTrue(params.getBoolean("disableMailNotification"));
         assertFalse(params.encode().contains("Confidentiel"));
     }
+
+    @Test
+    public void responsablesLimitesACeuxQuiPeuventOuvrirLaConvocation() {
+        assertTrue(SummonsNotifier.RELATIVES_QUERY.contains("a.displayName = $right"));
+        JsonObject params = SummonsNotifier.relativesParams(Arrays.asList("e1", "e2"));
+        assertEquals("presences.student.events.view", params.getString("right"));
+        assertEquals(new JsonArray().add("e1").add("e2"), params.getJsonArray("students"));
+    }
+
+    @Test
+    public void eleveSeulAvertiSiAucunResponsableNePeutOuvrir() {
+        assertEquals(Arrays.asList("e1"), SummonsNotifier.recipients("e1", new JsonArray()));
+    }
 }

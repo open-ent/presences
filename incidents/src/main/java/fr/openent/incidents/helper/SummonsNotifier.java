@@ -1,5 +1,6 @@
 package fr.openent.incidents.helper;
 
+import fr.openent.incidents.enums.WorkflowActions;
 import io.vertx.core.Future;
 import io.vertx.core.Promise;
 import io.vertx.core.json.JsonArray;
@@ -19,6 +20,7 @@ import java.util.Set;
 /**
  * Avertit l'élève et ses responsables dans le fil de nouveautés de l'ENT. Aucun courriel : l'envoi par courriel est
  * désactivé sur chaque notification. Le motif n'y figure pas, il se lit dans la vue famille.
+ * Un responsable sans le droit d'ouvrir cette vue n'est pas averti : le lien lui serait refusé.
  */
 public class SummonsNotifier {
     public static final String CREATED = "incidents.summons-creation";
@@ -26,6 +28,10 @@ public class SummonsNotifier {
     public static final String CANCELLED = "incidents.summons-cancellation";
     /** Page ouverte à la famille sans le droit d'accès au module Incidents. */
     public static final String FAMILY_URI = "/incidents/summons/view#/mes-convocations";
+
+    /** Même règle que {@link SummonsAccessHelper#canOpenFamilyView} : responsable dont un groupe donne le droit de suivi des enfants. */
+    static final String RELATIVES_QUERY = "MATCH (u:User)-[:RELATED]->(r:User)-[:IN]->(:Group)-[:AUTHORIZED]->(:Role)-[:AUTHORIZE]->(a:Action) " +
+            "WHERE u.id IN $students AND a.displayName = $right RETURN DISTINCT u.id as student_id, r.id as relative_id";
 
     private static final Logger LOGGER = LoggerFactory.getLogger(SummonsNotifier.class);
 
@@ -49,7 +55,7 @@ public class SummonsNotifier {
                 });
     }
 
-    /** L'élève puis ses responsables, sans doublon. relatives : [{ student_id, relative_id }]. */
+    /** L'élève puis ses responsables qui peuvent ouvrir la convocation, sans doublon. relatives : [{ student_id, relative_id }]. */
     static List<String> recipients(String studentId, JsonArray relatives) {
         Set<String> ids = new LinkedHashSet<>();
         ids.add(studentId);
@@ -74,10 +80,13 @@ public class SummonsNotifier {
                 .put("disableAntiFlood", true);
     }
 
+    static JsonObject relativesParams(List<String> studentIds) {
+        return new JsonObject().put("students", new JsonArray(studentIds)).put("right", WorkflowActions.STUDENT_EVENTS_VIEW.toString());
+    }
+
     private static Future<JsonArray> relatives(List<String> studentIds) {
         Promise<JsonArray> promise = Promise.promise();
-        String query = "MATCH (u:User)-[:RELATED]->(r:User) WHERE u.id IN $students RETURN DISTINCT u.id as student_id, r.id as relative_id";
-        Neo4j.getInstance().execute(query, new JsonObject().put("students", new JsonArray(studentIds)), Neo4jResult.validResultHandler(result -> {
+        Neo4j.getInstance().execute(RELATIVES_QUERY, relativesParams(studentIds), Neo4jResult.validResultHandler(result -> {
             if (result.isLeft()) promise.fail(result.left().getValue());
             else promise.complete(result.right().getValue());
         }));

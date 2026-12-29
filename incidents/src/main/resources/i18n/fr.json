@@ -220,7 +220,7 @@
   "incidents.types": "Types",
   "incidents.write.text": "Ecrire du texte",
   "incidents.summons.title": "Convocations",
-  "incidents.summons.intro": "Convoquez un ou plusieurs élèves à un rendez-vous dans l'établissement. L'élève et ses responsables sont avertis dans l'espace numérique de travail à la création, si la date ou le lieu change, et en cas d'annulation. Aucun courriel n'est envoyé.",
+  "incidents.summons.intro": "Convoquez un ou plusieurs élèves à un rendez-vous dans l'établissement. L'élève et ses responsables qui ont accès au suivi de leur enfant (absences, incidents) sont avertis dans l'espace numérique de travail à la création, si la date ou le lieu change, et en cas d'annulation. Aucun courriel n'est envoyé.",
   "incidents.summons.new": "Nouvelle convocation",
   "incidents.summons.edit": "Modifier la convocation",
   "incidents.summons.summon": "Convoquer",

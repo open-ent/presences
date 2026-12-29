@@ -107,7 +107,7 @@
   "incidents.seriousness.alert.rules": "This severity level counts in alerts",
   "incidents.seriousness.alert": "Alerts for this severity level",
   "incidents.summons.title": "Summons",
-  "incidents.summons.intro": "Summon one or several students to an appointment at the school. The student and their guardians are notified in the digital workspace when it is created, when the date or place changes, and when it is cancelled. No email is sent.",
+  "incidents.summons.intro": "Summon one or several students to an appointment at the school. The student and their guardians who can follow their child's record (absences, incidents) are notified in the digital workspace when it is created, when the date or place changes, and when it is cancelled. No email is sent.",
   "incidents.summons.new": "New summons",
   "incidents.summons.edit": "Edit the summons",
   "incidents.summons.summon": "Summon",
