@@ -2,6 +2,7 @@ package fr.openent.incidents;
 
 import fr.openent.incidents.controller.*;
 import fr.openent.incidents.helper.AbandonedAttachmentPurger;
+import fr.openent.incidents.helper.SummonsNotifier;
 import fr.openent.incidents.service.*;
 import fr.openent.incidents.worker.*;
 import fr.openent.presences.common.export.*;
@@ -65,6 +66,8 @@ public class Incidents extends BaseServer {
         addController(new PunishmentCategoryController());
         addController(new EventBusController(eb));
         addController(new ConfigController());
+        addController(new SummonsController(commonIncidentsServiceFactory.summonsService(),
+                new SummonsNotifier(commonIncidentsServiceFactory.timelineHelper())));
         addController(new FakeRight());
 
         // Purge périodique des fichiers joints déposés puis abandonnés (jamais rattachés à une punition).

@@ -6,6 +6,7 @@ import fr.openent.presences.common.service.*;
 import fr.openent.presences.common.service.impl.*;
 import io.vertx.core.*;
 import io.vertx.core.eventbus.*;
+import org.entcore.common.notification.TimelineHelper;
 import org.entcore.common.storage.Storage;
 
 public class CommonIncidentsServiceFactory {
@@ -29,6 +30,14 @@ public class CommonIncidentsServiceFactory {
 
     public PunishmentService punishmentService() {
         return new DefaultPunishmentService(this.vertx.eventBus(), this.storage);
+    }
+
+    public SummonsService summonsService() {
+        return new DefaultSummonsService(new DefaultUserService());
+    }
+
+    public TimelineHelper timelineHelper() {
+        return new TimelineHelper(this.vertx, this.vertx.eventBus(), this.vertx.getOrCreateContext().config());
     }
 
     public GroupService groupService() { return new DefaultGroupService(this.vertx.eventBus()); }

@@ -1,0 +1,5 @@
+{
+  "default-frequency": "IMMEDIATE",
+  "restrict": "INTERNAL",
+  "push-notif": false
+}

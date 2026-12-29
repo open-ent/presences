@@ -4,5 +4,16 @@
   "presences.timeline.concerning.the": "concernant les",
   "presences.timeline.events": "évènements",
   "presences.timeline.is.now.available.in.your.workspace": "est désormais disponible dans votre espace documentaire",
-  "presences.timeline.link.workspace": "lien du dossier"
+  "presences.timeline.link.workspace": "lien du dossier",
+  "incidents.summons-creation": "New student summons",
+  "incidents.summons-update": "Summons updated",
+  "incidents.summons-cancellation": "Summons cancelled",
+  "incidents.timeline.summons.created.title": "New summons",
+  "incidents.timeline.summons.updated.title": "Summons updated",
+  "incidents.timeline.summons.cancelled.title": "Summons cancelled",
+  "incidents.timeline.summons.created": ": summoned to the school on",
+  "incidents.timeline.summons.updated": ": the date or place of the summons has changed. New appointment on",
+  "incidents.timeline.summons.cancelled": ": there is no longer any need to attend the summons planned on",
+  "incidents.timeline.summons.at": "at",
+  "incidents.timeline.summons.place": "Place:"
 }
