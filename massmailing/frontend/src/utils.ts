@@ -36,3 +36,20 @@ export function schoolYear(ref: Date = new Date()): { start: string; end: string
   const y = ref.getMonth() >= 8 ? ref.getFullYear() : ref.getFullYear() - 1;
   return { start: `${y}-09-01`, end: `${y + 1}-08-31` };
 }
+
+/**
+ * Texte de la colonne « Événements » de l'historique : pour un bulletin envoyé par courriel, la
+ * période et l'auteur de l'envoi (« Bulletin — Trimestre 1, envoyé par Dubois Marc »), sinon les
+ * types d'événements du publipostage.
+ */
+export function mailingSummary(m: {
+  event_types?: string[];
+  bulletin?: { period?: string; author_name?: string };
+}): string {
+  if (m.bulletin) {
+    const period = m.bulletin.period ? ` — ${m.bulletin.period}` : '';
+    const author = m.bulletin.author_name ? `, envoyé par ${m.bulletin.author_name}` : '';
+    return `Bulletin${period}${author}`;
+  }
+  return (m.event_types ?? []).map(typeLabel).join(', ') || '—';
+}

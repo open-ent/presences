@@ -84,6 +84,8 @@ export interface Mailing {
   student?: { name?: string; className?: string };
   recipient?: { name?: string; contact?: string };
   content?: string;
+  /** Présent seulement pour un bulletin envoyé par courriel. */
+  bulletin?: { period?: string; author_name?: string; file_name?: string };
 }
 
 interface MailingsResponse {

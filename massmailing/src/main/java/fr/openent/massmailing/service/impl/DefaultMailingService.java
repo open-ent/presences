@@ -70,7 +70,7 @@ public class DefaultMailingService implements MailingService {
                                List<String> studentsIds, Integer page, Handler<AsyncResult<List<Mailing>>> handler) {
         JsonArray params = new JsonArray();
         String query = "SELECT DISTINCT ON (mailing.id, mailing.created) mailing.*, to_json(me) as mailing_event FROM " + Massmailing.dbSchema + ".mailing as mailing" +
-                " INNER JOIN " + Massmailing.dbSchema + ".mailing_event as me on (me.mailing_id = mailing.id)" +
+                " LEFT JOIN " + Massmailing.dbSchema + ".mailing_event as me on (me.mailing_id = mailing.id)" +
                 " WHERE mailing.structure_id = ? AND (mailing.created >= ? AND mailing.created <= ?) ";
         params.add(structureId)
                 .add(startDate + " " + defaultStartTime)
@@ -114,7 +114,7 @@ public class DefaultMailingService implements MailingService {
                                       List<String> eventTypes, List<String> studentsIds, Handler<Either<String, JsonObject>> handler) {
         JsonArray params = new JsonArray();
         String query = "SELECT COUNT(DISTINCT mailing.id) FROM " + Massmailing.dbSchema + ".mailing as mailing" +
-                " INNER JOIN " + Massmailing.dbSchema + ".mailing_event as me on (me.mailing_id = mailing.id)" +
+                " LEFT JOIN " + Massmailing.dbSchema + ".mailing_event as me on (me.mailing_id = mailing.id)" +
                 " WHERE mailing.structure_id = ? AND (mailing.created >= ? AND mailing.created <= ?) ";
         params.add(structureId)
                 .add(startDate + " " + defaultStartTime)

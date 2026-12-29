@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { dateFr, totalCount, typeLabel, schoolYear, todayIso } from './utils';
+import { dateFr, totalCount, typeLabel, schoolYear, todayIso, mailingSummary } from './utils';
 
 describe('typeLabel', () => {
   it('traduit les types connus', () => {
@@ -42,5 +42,20 @@ describe('dates par défaut', () => {
   it('jour courant au format ISO, sans décalage UTC', () => {
     expect(todayIso(new Date(2026, 9, 22, 23, 59))).toBe('2026-10-22');
     expect(todayIso(new Date(2026, 0, 5, 0, 1))).toBe('2026-01-05');
+  });
+});
+
+describe('mailingSummary', () => {
+  it('décrit un bulletin avec sa période et son auteur', () => {
+    expect(mailingSummary({ bulletin: { period: 'Trimestre 1', author_name: 'Dubois Marc' } })).toBe('Bulletin — Trimestre 1, envoyé par Dubois Marc');
+  });
+  it('décrit un bulletin sans période ni auteur', () => {
+    expect(mailingSummary({ bulletin: {} })).toBe('Bulletin');
+  });
+  it('liste les types d\'événements d\'un publipostage classique', () => {
+    expect(mailingSummary({ event_types: ['LATENESS'] })).toBe('Retards');
+  });
+  it('affiche un tiret sans événement', () => {
+    expect(mailingSummary({})).toBe('—');
   });
 });

@@ -66,7 +66,7 @@ public class DefaultBulletinMailGateway implements DefaultBulletinMailService.Ga
         return promise.future();
     }
 
-    /** Même table que le publipostage ; sans ligne d'événement, la ligne n'apparaît pas dans son historique. */
+    /** Même table que le publipostage ; sans ligne d'événement, la ligne apparaît quand même dans son historique (jointure externe). */
     static String journalQuery() {
         return "INSERT INTO " + Massmailing.dbSchema + ".mailing(student_id, structure_id, type, content, " +
                 "recipient_id, recipient, metadata) VALUES (?, ?, 'MAIL', ?, ?, ?, CAST(? AS json));";
