@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { acknowledgementLabel, acknowledgementOf, attachmentUrl, attachmentsOf, formatSize, exclusionDays, isDefinitiveType, createBody, emptyForm, fieldsSummary, formError, listParams, processBody, suspendedDaysValue } from './punishments';
+import { studentLabel, acknowledgementLabel, acknowledgementOf, attachmentUrl, attachmentsOf, formatSize, exclusionDays, isDefinitiveType, createBody, emptyForm, fieldsSummary, formError, listParams, processBody, suspendedDaysValue } from './punishments';
 
 const form = (over = {}) => ({ ...emptyForm('s1'), typeId: 4, categoryId: 1 as const, studentIds: ['e1'], ...over });
 
@@ -165,5 +165,14 @@ describe('accusé de réception', () => {
   it("accusé saisi par le personnel : l'auteur est mentionné", () => {
     const a = acknowledgementOf({ acknowledged_at: '2026-03-12 08:05:00', acknowledged_by_name: 'Paul Durand', acknowledged_on_behalf: true });
     expect(acknowledgementLabel(a, fr)).toBe('Saisi par Paul Durand le 12/03/2026 (au nom de la famille)');
+  });
+});
+
+describe('studentLabel', () => {
+  it('lit le nom renvoyé par le serveur (name), sinon nom + prénom, sinon vide', () => {
+    expect(studentLabel({ name: 'Robin Mattéo' })).toBe('Robin Mattéo');
+    expect(studentLabel({ lastName: 'Robin', firstName: 'Mattéo' })).toBe('Robin Mattéo');
+    expect(studentLabel({ displayName: 'Dubois Marc', name: 'x' })).toBe('Dubois Marc');
+    expect(studentLabel(undefined)).toBe('');
   });
 });

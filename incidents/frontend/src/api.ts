@@ -2,7 +2,7 @@
 // Migration AngularJS -> React (CCTP 51C) : lecture des incidents et des punitions/sanctions.
 
 import { partenaireLabel, protagonistesLabel } from './utils';
-import { AbsenceInfo, Acknowledgement, Attachment, acknowledgementOf, AudienceHit, PunishmentForm, RawPunishment, attachmentsOf, createBody, fieldsSummary, processBody, updateBody } from './punishments';
+import { AbsenceInfo, Acknowledgement, Attachment, acknowledgementOf, AudienceHit, PunishmentForm, RawPunishment, attachmentsOf, createBody, studentLabel, fieldsSummary, processBody, updateBody } from './punishments';
 
 function xsrfHeader(): Record<string, string> {
   const m = typeof document !== 'undefined' ? document.cookie.match(/XSRF-TOKEN=([^;]+)/) : null;
@@ -181,7 +181,7 @@ export const getPunishments = async (params: string, page = 0): Promise<Paged<Pu
   const data = await json<{ all?: RawPunishment[] }>(await fetch(`/incidents/punishments?${params}&page=${page}`, base));
   const items = (data.all ?? []).map((p) => ({
     id: p.id,
-    studentName: p.student?.displayName ?? '',
+    studentName: studentLabel(p.student),
     typeLabel: p.type?.label ?? '',
     description: p.description ?? '',
     createdAt: p.created_at ?? '',

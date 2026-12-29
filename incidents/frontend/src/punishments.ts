@@ -179,7 +179,7 @@ export interface RawPunishment {
   processed?: boolean;
   type?: { id?: number; label?: string; type?: string; punishment_category_id?: number };
   owner?: { id?: string; displayName?: string };
-  student?: { id?: string; displayName?: string; classeName?: string };
+  student?: { id?: string; displayName?: string; name?: string; firstName?: string; lastName?: string; classeName?: string };
   created_at?: string;
   acknowledged_at?: string;
   acknowledged_by?: string;
@@ -345,4 +345,13 @@ export function acknowledgementLabel(a: Acknowledgement | null, fr: (d?: string)
   if (!a) return null;
   if (!a.onBehalf) return `Pris connaissance le ${fr(a.at)}`;
   return `Saisi${a.byName ? ` par ${a.byName}` : ''} le ${fr(a.at)} (au nom de la famille)`;
+}
+
+/**
+ * Nom d'élève affiché dans la liste. Le serveur renvoie `name` (« Nom Prénom »), `lastName` et `firstName`, pas `displayName`.
+ * Exemple : { name: 'Robin Mattéo' } → « Robin Mattéo » ; { lastName: 'Robin', firstName: 'Mattéo' } → « Robin Mattéo » ; absent → « ».
+ */
+export function studentLabel(student: RawPunishment['student']): string {
+  if (!student) return '';
+  return student.displayName ?? student.name ?? `${student.lastName ?? ''} ${student.firstName ?? ''}`.trim();
 }
