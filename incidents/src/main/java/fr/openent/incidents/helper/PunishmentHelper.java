@@ -51,7 +51,9 @@ public class PunishmentHelper {
     }
 
     public static String getStartDateFromPunishment(Punishment punishment) {
-        JsonObject fields = punishment.getFields();
+        // Une punition peut arriver sans « fields » (ex. punition créée sans champs de catégorie) :
+        // on passe alors directement à la date de création, comme pour des champs vides.
+        JsonObject fields = punishment.getFields() != null ? punishment.getFields() : new JsonObject();
 
         String startAt = fields.getString(Field.START_AT);
         String endAt = fields.getString(Field.END_AT);
