@@ -39,6 +39,8 @@ buildReact () {
       corepack pnpm install --frozen-lockfile || exit 1
       corepack pnpm build || exit 1
       ls dist/public/*.js >/dev/null 2>&1 || { echo "[buildReact] aucun bundle dans dist/public : build React invalide"; exit 1; }
+      # Paquets @open-ent/* périmés dans node_modules : l'écran compile mais perd l'aide commune (F1), constaté le 29/12/2026.
+      grep -q openent-help-panel dist/public/index.js || { echo "[buildReact] aide commune absente : supprimer $fe/node_modules puis relancer"; exit 1; }
     ) || { echo "[buildReact] ÉCHEC ($fe)"; exit 1; }
     mkdir -p "$dir/src/main/resources/public"
     cp -r "$fe/dist/public/." "$dir/src/main/resources/public/"
