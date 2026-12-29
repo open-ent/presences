@@ -69,8 +69,11 @@ public abstract class PunishmentCategory extends Model {
             if (category == null) {
                 String message = String.format("[Incidents@%s::specifyCategoryFromType] category not found"
                         , "PunishmentCategory");
-                log.error(String.format("%s %s", message, result.cause().getMessage()));
-                handler.handle(Future.failedFuture(message));
+                // La requête a réussi : result.cause() est null ici. Seul le libellé lu en base explique l'échec
+                // (ex. un type de punition dont la catégorie porte le libellé « Modèle 9 » inconnu du code).
+                String detail = message + " label=" + result.result();
+                log.error(detail);
+                handler.handle(Future.failedFuture(detail));
                 return;
             }
 

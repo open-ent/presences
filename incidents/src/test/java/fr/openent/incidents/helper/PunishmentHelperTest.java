@@ -98,4 +98,18 @@ public class PunishmentHelperTest {
         punishment.setCreated_at("createAt");
         ctx.assertEquals(PunishmentHelper.getStartDateFromPunishment(punishment), "createAt");
     }
+
+    @Test
+    public void testGetStartDateFromPunishmentWithoutFields(TestContext ctx) throws Exception {
+        // Régression : « fields » absent levait une NullPointerException (4 fois en 15 h en production).
+        PowerMockito.spy(DateHelper.class);
+        PowerMockito.doReturn("getDateStringMock").when(DateHelper.class, "getDateString", Mockito.anyString(), Mockito.anyString(), Mockito.anyString());
+        PowerMockito.doReturn("").when(DateHelper.class, "getCurrentDate", Mockito.any(), Mockito.any());
+        Punishment punishment = new Punishment();
+        ctx.assertNull(punishment.getFields());
+        ctx.assertEquals("getDateStringMock", PunishmentHelper.getStartDateFromPunishment(punishment));
+
+        punishment.setCreated_at("2026-12-28");
+        ctx.assertEquals("2026-12-28", PunishmentHelper.getStartDateFromPunishment(punishment));
+    }
 }
