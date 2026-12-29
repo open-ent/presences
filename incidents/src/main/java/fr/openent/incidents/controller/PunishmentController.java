@@ -152,7 +152,8 @@ public class PunishmentController extends ControllerHelper {
     @ApiDoc("Acknowledge receipt of a punishment (student or one of his/her guardians); the first acknowledgement is kept")
     @SecuredAction(value = "", type = ActionType.RESOURCE)
     @ResourceFilter(PunishmentAcknowledgeFamilyRight.class)
-    @Trace(Actions.INCIDENT_PUNISHMENT_UPDATE)
+    // Pas de @Trace ici : sur une requête sans corps (PUT), le filtre de trace relit le corps déjà lu et lève « Request has already been read » ;
+    // la réponse n'est alors jamais envoyée (refus comme succès). L'accusé garde sa propre trace : qui, quand, au nom de qui (acknowledged_*).
     public void acknowledge(final HttpServerRequest request) {
         acknowledge(request, false);
     }
@@ -161,7 +162,8 @@ public class PunishmentController extends ControllerHelper {
     @ApiDoc("Record the acknowledgement of a punishment on behalf of the family (staff with the acknowledge right)")
     @SecuredAction(value = "", type = ActionType.RESOURCE)
     @ResourceFilter(PunishmentAcknowledgeStaffRight.class)
-    @Trace(Actions.INCIDENT_PUNISHMENT_UPDATE)
+    // Pas de @Trace ici : sur une requête sans corps (PUT), le filtre de trace relit le corps déjà lu et lève « Request has already been read » ;
+    // la réponse n'est alors jamais envoyée (refus comme succès). L'accusé garde sa propre trace : qui, quand, au nom de qui (acknowledged_*).
     public void acknowledgeOnBehalf(final HttpServerRequest request) {
         acknowledge(request, true);
     }
