@@ -5,5 +5,16 @@
   "incidents.timeline.is.now.available.in.your.workspace": "est désormais disponible dans votre espace documentaire",
   "incidents.timeline.link.workspace": "lien du dossier",
   "incidents.timeline.punishments": "punitions/sanctions",
-  "incidents.timeline.the.export": "L'export"
+  "incidents.timeline.the.export": "L'export",
+  "incidents.summons-creation": "Nouvelle convocation d'un élève",
+  "incidents.summons-update": "Modification d'une convocation",
+  "incidents.summons-cancellation": "Annulation d'une convocation",
+  "incidents.timeline.summons.created.title": "Nouvelle convocation",
+  "incidents.timeline.summons.updated.title": "Convocation modifiée",
+  "incidents.timeline.summons.cancelled.title": "Convocation annulée",
+  "incidents.timeline.summons.created": " : convocation dans l'établissement le",
+  "incidents.timeline.summons.updated": " : la date ou le lieu de la convocation a changé. Nouveau rendez-vous le",
+  "incidents.timeline.summons.cancelled": " : il n'y a plus à se présenter à la convocation prévue le",
+  "incidents.timeline.summons.at": "à",
+  "incidents.timeline.summons.place": "Lieu :"
 }

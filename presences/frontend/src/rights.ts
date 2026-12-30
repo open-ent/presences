@@ -35,6 +35,9 @@ export const WORKFLOW = {
   viewCalendar: 'fr.openent.presences.controller.CalendarController|getCalendarCourses',
   managePresences: 'fr.openent.presences.controller.FakeRight|managePresences',
   readPresences: 'fr.openent.presences.controller.FakeRight|readPresence',
+  // Droits du module Incidents : qui peut punir ou sanctionner peut convoquer.
+  createPunishment: 'fr.openent.incidents.controller.FakeRight|punishmentCreate',
+  createSanction: 'fr.openent.incidents.controller.FakeRight|sanctionCreate',
 } as const;
 
 export interface Rights {
@@ -69,6 +72,8 @@ export interface Rights {
   forgottenNotebook: boolean;
   /** Établissement du 1er degré : pas d'incidents ni de punitions dans les vues. */
   oneD: boolean;
+  /** Convoquer un élève (module Incidents, 2nd degré). */
+  summon: boolean;
   /** Gérer les absences collectives. */
   collectiveAbsences: boolean;
   /** Déposer une déclaration d'absence (responsable légal). */
@@ -115,6 +120,8 @@ export function useRights(): Rights {
     widgetCurrentCourse: has(WORKFLOW.widgetCurrentCourse),
     viewCalendar: has(WORKFLOW.viewCalendar),
     managePresences: has(WORKFLOW.managePresences),
+    createPunishment: has(WORKFLOW.createPunishment),
+    createSanction: has(WORKFLOW.createSanction),
   };
   const ready = Object.values(flags).every((v) => v !== undefined);
   const b = (v: boolean | undefined) => v === true;
@@ -132,5 +139,5 @@ export function useRights(): Rights {
   };
   const statements = b(flags.manageStatements) || b(flags.manageStatementsRestricted) || b(flags.viewStatements);
   const absences = b(flags.widgetAbsences) || b(flags.viewCalendar) || b(flags.managePresences);
-  return { ready, ...out, widgetAbsences: b(flags.widgetAbsences), widgetCurrentCourse: b(flags.widgetCurrentCourse), statements, notifyTeacher: b(flags.notifyTeacher), exportCourses: b(flags.exportCourses), presencesList: b(flags.readPresences) || b(flags.readPresenceRestricted), managePresencesList: b(flags.createPresence) || b(flags.updatePresence), calendar: b(flags.viewCalendar), registry: b(flags.readRegistry) || b(flags.search), forgottenNotebook: b(flags.manageForgottenNotebook), oneD: b(flags.presences1D), collectiveAbsences: b(flags.manageCollectiveAbsences), createStatement: b(flags.createStatement), absences, staff: absences || statements || Object.values(out).some(Boolean) };
+  return { ready, ...out, widgetAbsences: b(flags.widgetAbsences), widgetCurrentCourse: b(flags.widgetCurrentCourse), statements, notifyTeacher: b(flags.notifyTeacher), exportCourses: b(flags.exportCourses), presencesList: b(flags.readPresences) || b(flags.readPresenceRestricted), managePresencesList: b(flags.createPresence) || b(flags.updatePresence), calendar: b(flags.viewCalendar), registry: b(flags.readRegistry) || b(flags.search), forgottenNotebook: b(flags.manageForgottenNotebook), oneD: b(flags.presences1D), summon: (b(flags.createPunishment) || b(flags.createSanction)) && !b(flags.presences1D), collectiveAbsences: b(flags.manageCollectiveAbsences), createStatement: b(flags.createStatement), absences, staff: absences || statements || Object.values(out).some(Boolean) };
 }

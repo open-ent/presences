@@ -49,4 +49,10 @@ public class Actions {
     public static final String INCIDENT_PUNISHMENT_UPDATE = "INCIDENT_PUNISHMENT_UPDATE";
     // A user deletes a punishment
     public static final String INCIDENT_PUNISHMENT_DELETE = "INCIDENT_PUNISHMENT_DELETE";
+    // A user summons one or several students
+    public static final String INCIDENT_SUMMONS_CREATION = "INCIDENT_SUMMONS_CREATION";
+    // A user updates a summons
+    public static final String INCIDENT_SUMMONS_UPDATE = "INCIDENT_SUMMONS_UPDATE";
+    // A user changes the state of a summons (honored, not honored, cancelled...)
+    public static final String INCIDENT_SUMMONS_STATE = "INCIDENT_SUMMONS_STATE";
 }

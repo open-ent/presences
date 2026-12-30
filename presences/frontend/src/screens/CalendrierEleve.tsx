@@ -7,6 +7,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 
 import { api } from '../api';
 import { QueryErrors } from '../components/QueryErrors';
+import { SummonLink } from '../components/SummonLink';
 import { StudentOrClassSearch } from '../components/StudentOrClassSearch';
 import { useRights } from '../rights';
 import { useStructure } from '../structure';
@@ -35,7 +36,7 @@ export function CalendrierEleve() {
   const [params, setParams] = useSearchParams();
   const canManage = useHasWorkflow(MANAGE) === true;
   const canNotebook = useHasWorkflow(NOTEBOOK) === true;
-  const { oneD } = useRights();
+  const { oneD, summon } = useRights();
 
   const today = isoDay(new Date());
   const monday = mondayOf(params.get('date') ?? today);
@@ -160,16 +161,17 @@ export function CalendrierEleve() {
         <button type="button" className="btn btn-outline-primary btn-sm" data-next-week onClick={() => goWeek(addDays(monday, 7))}>→</button>
         <button type="button" className="btn btn-link" data-today onClick={() => goWeek(mondayOf(today))}>{t('presences.calendar.today', { defaultValue: "Aujourd'hui" })}</button>
         <input type="date" className="form-control" style={{ width: 170 }} aria-label={t('presences.calendar.date', { defaultValue: 'Aller à la date' })} data-date value={params.get('date') ?? today} onChange={(e) => e.target.value && goWeek(mondayOf(e.target.value))} />
-        {canManage && (
+        {(canManage || summon) && (
           <span className="ms-auto d-flex gap-8">
-            <a className="btn btn-outline-primary btn-sm" data-link-exemption href={exemptionLink(studentId, name, chosen ? chosen.startDate.slice(0, 10) : today)}>{t('presences.exemptions.create', { defaultValue: 'Dispense' })}</a>
+            {canManage && <a className="btn btn-outline-primary btn-sm" data-link-exemption href={exemptionLink(studentId, name, chosen ? chosen.startDate.slice(0, 10) : today)}>{t('presences.exemptions.create', { defaultValue: 'Dispense' })}</a>}
             {/* Incident et punition : réservés au 2nd degré, comme l'IHM AngularJS ; date et heure du cours choisi, sinon maintenant. */}
-            {!oneD && (
+            {canManage && !oneD && (
               <>
                 <a className="btn btn-outline-primary btn-sm" data-link-incident href={`/incidents?ui=react#/?student=${studentId}~${encodeURIComponent(name)}&date=${chosenDay}&time=${chosen ? hhmm(chosen.startDate) : new Date().toTimeString().slice(0, 5)}`}>{t('presences.incident.create', { defaultValue: 'Saisir un incident' })}</a>
                 <a className="btn btn-outline-primary btn-sm" data-link-punish href={`/incidents?ui=react#/punitions?students=${studentId}~${encodeURIComponent(name)}`}>{t('presences.alerts.punish', { defaultValue: 'Punition / sanction' })}</a>
               </>
             )}
+            <SummonLink students={[{ id: studentId, name }]} origin="RECORD" className="btn-sm" />
           </span>
         )}
       </div>

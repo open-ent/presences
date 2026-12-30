@@ -3,6 +3,7 @@
 
 import { partenaireLabel, protagonistesLabel } from './utils';
 import { AbsenceInfo, Acknowledgement, Attachment, acknowledgementOf, AudienceHit, PunishmentForm, RawPunishment, attachmentsOf, createBody, studentLabel, fieldsSummary, processBody, updateBody } from './punishments';
+import { Summons, SummonsForm, SummonsNotice, SummonsPage, SummonsState, summonsBody } from './summons';
 
 function xsrfHeader(): Record<string, string> {
   const m = typeof document !== 'undefined' ? document.cookie.match(/XSRF-TOKEN=([^;]+)/) : null;
@@ -341,7 +342,46 @@ export const setIncidentProcessed = async (raw: RawIncident, processed: boolean)
   if (!res.ok) throw new Error(String(res.status));
 };
 
+// ── Convocations ─────────────────────────────────────────────────────────────────
+/** Demande refusée (400 : saisie invalide ; 403 : élève hors périmètre) : le message en français du serveur est repris à l'écran. */
+async function summonsResult<T>(res: Response): Promise<T> {
+  if (res.status === 400 || res.status === 403) {
+    const body = (await res.json().catch(() => null)) as { error?: string } | null;
+    if (body?.error) {
+      const err = new Error(body.error);
+      err.name = 'SummonsRejected';
+      throw err;
+    }
+  }
+  return json<T>(res);
+}
+
+/** Convocations de l'établissement ; `params` vient de `summonsParams`. */
+export const getSummons = async (structureId: string, params: string): Promise<SummonsPage> =>
+  summonsResult(await fetch(`/incidents/structures/${encodeURIComponent(structureId)}/summons?${params}`, base));
+
+/** Crée (une convocation par élève) ou modifie une convocation. */
+export const saveSummons = async (structureId: string, form: SummonsForm): Promise<SummonsNotice> => {
+  const url = form.editing ? `/incidents/summons/${form.editing.id}` : `/incidents/structures/${encodeURIComponent(structureId)}/summons`;
+  return summonsResult(await fetch(url, { ...base, method: form.editing ? 'PUT' : 'POST', headers: mutHeaders(), body: JSON.stringify(summonsBody(form)) }));
+};
+
+export const setSummonsState = async (id: number, state: SummonsState): Promise<Summons & SummonsNotice> =>
+  summonsResult(await fetch(`/incidents/summons/${id}/state`, { ...base, method: 'PUT', headers: mutHeaders(), body: JSON.stringify({ state }) }));
+
+/** Convocations de l'élève connecté, ou des enfants du responsable connecté. */
+export const getMySummons = async (page: number): Promise<SummonsPage> => summonsResult(await fetch(`/incidents/summons/mine?page=${page}`, base));
+
+/** Confirme la prise de connaissance (requête sans corps). */
+export const readSummons = async (id: number): Promise<Summons> =>
+  summonsResult(await fetch(`/incidents/summons/${id}/read`, { ...base, method: 'PUT', headers: xsrfHeader() }));
+
 export const api = {
+  getSummons,
+  saveSummons,
+  setSummonsState,
+  getMySummons,
+  readSummons,
   getIncidents,
   getPunishments,
   punishmentsExportUrl,
