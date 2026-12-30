@@ -8,8 +8,10 @@ import fr.openent.presences.model.Action;
 import fr.openent.presences.model.Discipline;
 import fr.openent.presences.model.ReasonModel;
 import fr.openent.presences.model.Settings;
+import fr.wseduc.webutils.Either;
 import fr.wseduc.webutils.I18n;
 import fr.wseduc.webutils.http.Renders;
+import io.vertx.core.Handler;
 import io.vertx.core.Promise;
 import io.vertx.core.json.JsonObject;
 import io.vertx.ext.unit.Async;
@@ -76,6 +78,24 @@ public class DefaultInitServiceTest {
         PowerMockito.doReturn(null).when(Renders.class, "getHost", Mockito.any());
         PowerMockito.doReturn(null).when(I18n.class, "acceptLanguage", Mockito.any());
         PowerMockito.doReturn(iInitPresencesHelper).when(IInitPresencesHelper.class, "getDefaultInstance", Mockito.any());
+    }
+
+    /** Établissement jamais réglé : la base ne renvoie aucune ligne, la réponse doit être false (et non null). */
+    @Test
+    public void testStatutSansAucunReglage(TestContext ctx) {
+        verifierStatut(ctx, new JsonObject(), false);
+        verifierStatut(ctx, new JsonObject().put("initialized", false), false);
+        verifierStatut(ctx, new JsonObject().put("initialized", true), true);
+    }
+
+    private void verifierStatut(TestContext ctx, JsonObject ligne, boolean attendu) {
+        DefaultInitService service = new DefaultInitService() {
+            @Override
+            public void retrieveInitializationStatus(String structure, Handler<Either<String, JsonObject>> handler) {
+                handler.handle(new Either.Right<>(ligne));
+            }
+        };
+        service.retrieveInitializationStatus("ecole").onComplete(ctx.asyncAssertSuccess(statut -> ctx.assertEquals(attendu, statut)));
     }
 
     @Test
