@@ -108,7 +108,8 @@ public class DefaultInitService implements InitService {
                 log.error(message);
                 promise.fail(res.left().getValue());
             } else {
-                promise.complete(res.right().getValue().getBoolean(Field.INITIALIZED));
+                // Établissement dont les présences n'ont jamais été réglées : aucune ligne, donc « non initialisé » (false, jamais null).
+                promise.complete(Boolean.TRUE.equals(res.right().getValue().getBoolean(Field.INITIALIZED)));
             }
         });
         return promise.future();
