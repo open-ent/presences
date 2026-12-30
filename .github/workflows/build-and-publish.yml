@@ -77,6 +77,8 @@ jobs:
         run: |
           for m in presences incidents statistics-presences massmailing; do
             test -f "$m/src/main/resources/public/index.js" || { echo "::error::bundle React manquant : $m/src/main/resources/public/index.js"; exit 1; }
+            # Écran compilé avec d'anciens paquets @open-ent/* : l'aide commune (F1) disparaît sans erreur (29/12/2026).
+            grep -q openent-help-panel "$m/src/main/resources/public/index.js" || { echo "::error::aide commune absente du bundle React de $m : paquets @open-ent/* périmés"; exit 1; }
           done
 
       - name: Upload frontend assets
