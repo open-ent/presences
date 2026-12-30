@@ -3,7 +3,7 @@
 
 import { partenaireLabel, protagonistesLabel } from './utils';
 import { AbsenceInfo, Acknowledgement, Attachment, acknowledgementOf, AudienceHit, PunishmentForm, RawPunishment, attachmentsOf, createBody, studentLabel, fieldsSummary, processBody, updateBody } from './punishments';
-import { Summons, SummonsForm, SummonsPage, SummonsState, summonsBody } from './summons';
+import { Summons, SummonsForm, SummonsNotice, SummonsPage, SummonsState, summonsBody } from './summons';
 
 function xsrfHeader(): Record<string, string> {
   const m = typeof document !== 'undefined' ? document.cookie.match(/XSRF-TOKEN=([^;]+)/) : null;
@@ -361,12 +361,12 @@ export const getSummons = async (structureId: string, params: string): Promise<S
   summonsResult(await fetch(`/incidents/structures/${encodeURIComponent(structureId)}/summons?${params}`, base));
 
 /** Crée (une convocation par élève) ou modifie une convocation. */
-export const saveSummons = async (structureId: string, form: SummonsForm): Promise<void> => {
+export const saveSummons = async (structureId: string, form: SummonsForm): Promise<SummonsNotice> => {
   const url = form.editing ? `/incidents/summons/${form.editing.id}` : `/incidents/structures/${encodeURIComponent(structureId)}/summons`;
-  await summonsResult(await fetch(url, { ...base, method: form.editing ? 'PUT' : 'POST', headers: mutHeaders(), body: JSON.stringify(summonsBody(form)) }));
+  return summonsResult(await fetch(url, { ...base, method: form.editing ? 'PUT' : 'POST', headers: mutHeaders(), body: JSON.stringify(summonsBody(form)) }));
 };
 
-export const setSummonsState = async (id: number, state: SummonsState): Promise<Summons> =>
+export const setSummonsState = async (id: number, state: SummonsState): Promise<Summons & SummonsNotice> =>
   summonsResult(await fetch(`/incidents/summons/${id}/state`, { ...base, method: 'PUT', headers: mutHeaders(), body: JSON.stringify({ state }) }));
 
 /** Convocations de l'élève connecté, ou des enfants du responsable connecté. */

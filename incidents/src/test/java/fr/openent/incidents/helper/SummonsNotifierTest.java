@@ -41,4 +41,15 @@ public class SummonsNotifierTest {
     public void eleveSeulAvertiSiAucunResponsableNePeutOuvrir() {
         assertEquals(Arrays.asList("e1"), SummonsNotifier.recipients("e1", new JsonArray()));
     }
+
+    @Test
+    public void elevesSansResponsableAvertiSignalesUneSeuleFois() {
+        JsonArray summons = new JsonArray()
+                .add(new JsonObject().put("student_id", "e1").put("student_name", "Alice"))
+                .add(new JsonObject().put("student_id", "e2").put("student_name", "Bruno"))
+                .add(new JsonObject().put("student_id", "e2").put("student_name", "Bruno"));
+        JsonArray relatives = new JsonArray().add(new JsonObject().put("student_id", "e1").put("relative_id", "mere"));
+        assertEquals(new JsonArray().add("Bruno"), SummonsNotifier.withoutGuardian(summons, relatives));
+        assertEquals(new JsonArray().add("Alice").add("Bruno"), SummonsNotifier.withoutGuardian(summons, new JsonArray()));
+    }
 }

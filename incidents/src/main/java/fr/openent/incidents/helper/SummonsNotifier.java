@@ -41,18 +41,36 @@ public class SummonsNotifier {
         this.timeline = timeline;
     }
 
-    /** Une notification par convocation. Un échec est journalisé sans annuler l'enregistrement déjà fait. */
-    public void notify(String notification, UserInfos sender, JsonArray summonsList) {
+    /**
+     * Une notification par convocation. Un échec est journalisé sans annuler l'enregistrement déjà fait : si les responsables ne peuvent
+     * pas être lus, l'élève est averti seul.
+     *
+     * @return noms des élèves dont aucun responsable n'est averti, à signaler au personnel. Exemple : [« Robin Mattéo »]
+     */
+    public Future<JsonArray> notify(String notification, UserInfos sender, JsonArray summonsList) {
         Set<String> students = new LinkedHashSet<>();
         for (int i = 0; i < summonsList.size(); i++) students.add(summonsList.getJsonObject(i).getString("student_id"));
-        relatives(new ArrayList<>(students)).onFailure(error -> LOGGER.error("[Incidents@SummonsNotifier::notify] " + error.getMessage()))
-                .onSuccess(relatives -> {
-                    for (int i = 0; i < summonsList.size(); i++) {
-                        JsonObject summons = summonsList.getJsonObject(i);
-                        timeline.notifyTimeline(null, notification, sender, recipients(summons.getString("student_id"), relatives),
-                                String.valueOf(summons.getValue("id")), params(summons));
-                    }
-                });
+        return relatives(new ArrayList<>(students)).recover(error -> {
+            LOGGER.error("[Incidents@SummonsNotifier::notify] " + error.getMessage());
+            return Future.succeededFuture(new JsonArray());
+        }).map(relatives -> {
+            for (int i = 0; i < summonsList.size(); i++) {
+                JsonObject summons = summonsList.getJsonObject(i);
+                timeline.notifyTimeline(null, notification, sender, recipients(summons.getString("student_id"), relatives),
+                        String.valueOf(summons.getValue("id")), params(summons));
+            }
+            return withoutGuardian(summonsList, relatives);
+        });
+    }
+
+    /** Noms, sans doublon, des élèves qui sont les seuls destinataires de leur convocation. */
+    static JsonArray withoutGuardian(JsonArray summonsList, JsonArray relatives) {
+        Set<String> names = new LinkedHashSet<>();
+        for (int i = 0; i < summonsList.size(); i++) {
+            JsonObject summons = summonsList.getJsonObject(i);
+            if (recipients(summons.getString("student_id"), relatives).size() == 1) names.add(summons.getString("student_name", ""));
+        }
+        return new JsonArray(new ArrayList<>(names));
     }
 
     /** L'élève puis ses responsables qui peuvent ouvrir la convocation, sans doublon. relatives : [{ student_id, relative_id }]. */

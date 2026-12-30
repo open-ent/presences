@@ -9,7 +9,7 @@ export const ORIGINS: SummonsOrigin[] = ['ABSENCE', 'PUNISHMENT', 'SANCTION', 'R
 /** Textes français, repris dans i18n/fr.json et i18n/en.json sous « incidents.summons.<clé> » (vérifié par un test). */
 export const LABELS = {
   title: 'Convocations',
-  intro: "Convoquez un ou plusieurs élèves à un rendez-vous dans l'établissement. L'élève et ses responsables sont avertis dans l'espace numérique de travail à la création, si la date ou le lieu change, et en cas d'annulation. Aucun courriel n'est envoyé.",
+  intro: "Convoquez un ou plusieurs élèves à un rendez-vous dans l'établissement. L'élève et ses responsables qui ont accès au suivi de leur enfant (absences, incidents) sont avertis dans l'espace numérique de travail à la création, si la date ou le lieu change, et en cas d'annulation. Aucun courriel n'est envoyé.",
   new: 'Nouvelle convocation',
   edit: 'Modifier la convocation',
   summon: 'Convoquer',
@@ -57,6 +57,9 @@ export const LABELS = {
   empty: 'Aucune convocation ne correspond à ces critères.',
   created: 'La convocation est enregistrée. La famille en est avertie.',
   updated: 'La convocation est modifiée.',
+  saved: 'La convocation est enregistrée.',
+  'without.guardian': "Aucun responsable n'a pu être averti pour :",
+  'without.guardian.help': "L'élève, lui, est averti. Prévenez la famille par un autre moyen, par exemple par téléphone. Causes possibles : aucun responsable n'est rattaché à l'élève, ou son compte n'a pas accès au suivi de l'enfant.",
   failed: "L'opération a échoué. Réessayez dans un instant.",
   'no.right': "Votre compte ne permet pas de convoquer des élèves. Il faut pouvoir saisir une punition ou une sanction dans cet établissement.",
   'error.students': 'Choisissez au moins un élève.',
@@ -94,6 +97,9 @@ export interface Summons {
 }
 
 export interface SummonsPage { page: number; page_count: number; total: number; all: Summons[] }
+
+/** Réponse à une création, une modification ou une annulation : noms des élèves dont aucun responsable n'a pu être averti. */
+export interface SummonsNotice { without_guardian?: string[] }
 
 export interface PickedName { id: string; name: string }
 

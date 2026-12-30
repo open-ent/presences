@@ -30,6 +30,7 @@ export function Convocations() {
   const [form, setForm] = useState<SummonsForm | null>(null);
   const [submitted, setSubmitted] = useState(false);
   const [saved, setSaved] = useState<'created' | 'updated' | null>(null);
+  const [withoutGuardian, setWithoutGuardian] = useState<string[]>([]);
 
   const canManage = rights.createPunishment || rights.createSanction;
   const params = summonsParams({ start, end, state, studentIds: filterStudents.map((s) => s.id), page });
@@ -40,16 +41,16 @@ export function Convocations() {
   const refresh = () => qc.invalidateQueries({ queryKey: ['incidents', 'summons'] });
   const saveMut = useMutation({
     mutationFn: (f: SummonsForm) => api.saveSummons(structureId, f),
-    onSuccess: (_result, f) => { setSaved(f.editing ? 'updated' : 'created'); setForm(null); void refresh(); },
+    onSuccess: (result, f) => { setSaved(f.editing ? 'updated' : 'created'); setWithoutGuardian(result?.without_guardian ?? []); setForm(null); void refresh(); },
   });
-  const stateMut = useMutation({ mutationFn: (v: { id: number; state: SummonsState }) => api.setSummonsState(v.id, v.state), onSettled: refresh });
+  const stateMut = useMutation({ mutationFn: (v: { id: number; state: SummonsState }) => api.setSummonsState(v.id, v.state), onMutate: () => { setSaved(null); setWithoutGuardian([]); }, onSuccess: (result) => setWithoutGuardian(result?.without_guardian ?? []), onSettled: refresh });
 
-  const open = (f: SummonsForm) => { saveMut.reset(); setSubmitted(false); setSaved(null); setForm(f); };
+  const open = (f: SummonsForm) => { saveMut.reset(); setSubmitted(false); setSaved(null); setWithoutGuardian([]); setForm(f); };
   const set = (patch: Partial<SummonsForm>) => setForm((f) => (f ? { ...f, ...patch } : f));
   const filter = (apply: () => void) => { apply(); setPage(0); };
 
   // Changer d'établissement ferme le formulaire et vide le filtre : les élèves choisis appartiennent à l'ancien.
-  useEffect(() => { setForm(null); setFilterStudents([]); setPage(0); }, [structureId]);
+  useEffect(() => { setForm(null); setFilterStudents([]); setPage(0); setSaved(null); setWithoutGuardian([]); }, [structureId]);
 
   // Adresse préremplie (bouton « Convoquer » d'un autre écran). Déclaré après l'effet précédent, qui sinon refermerait le formulaire.
   useEffect(() => {
@@ -115,7 +116,13 @@ export function Convocations() {
         )}
       </div>
 
-      {saved && <div className="alert alert-success" role="status" data-summons-saved>{label(saved)}</div>}
+      {saved && <div className="alert alert-success" role="status" data-summons-saved>{label(saved === 'created' && withoutGuardian.length > 0 ? 'saved' : saved)}</div>}
+      {withoutGuardian.length > 0 && (
+        <div className="alert alert-warning" role="alert" data-without-guardian>
+          <strong>{label('without.guardian')} {withoutGuardian.join(', ')}</strong>
+          <p className="m-0">{label('without.guardian.help')}</p>
+        </div>
+      )}
 
       {form && (
         <form noValidate className="border rounded p-16 mb-24" data-summons-form onSubmit={(e) => { e.preventDefault(); setSubmitted(true); if (!error) saveMut.mutate(form); }}>

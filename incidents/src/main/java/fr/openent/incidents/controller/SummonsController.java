@@ -30,6 +30,7 @@ import io.vertx.core.json.JsonObject;
 import org.entcore.common.controller.ControllerHelper;
 import org.entcore.common.http.filter.ResourceFilter;
 import org.entcore.common.http.filter.Trace;
+import org.entcore.common.user.UserInfos;
 import org.entcore.common.user.UserUtils;
 
 import java.util.List;
@@ -37,6 +38,9 @@ import java.util.function.Supplier;
 
 /** Convocations d'élèves : gestion par le personnel habilité, lecture et accusé par l'élève et ses responsables. */
 public class SummonsController extends ControllerHelper {
+    /** Élèves dont aucun responsable n'a pu être averti : le personnel doit joindre la famille autrement. */
+    private static final String WITHOUT_GUARDIAN = "without_guardian";
+
     private final SummonsService summonsService;
     private final SummonsNotifier notifier;
 
@@ -81,10 +85,8 @@ public class SummonsController extends ControllerHelper {
     public void create(HttpServerRequest request) {
         RequestUtils.bodyToJson(request, body -> UserUtils.getUserInfos(eb, request, user -> answer(request, () ->
                 summonsService.create(user, request.params().get("structureId"), SummonsRequest.creation(body, SummonsQueryHelper.now()))
-                        .map(created -> {
-                            notifier.notify(SummonsNotifier.CREATED, user, created);
-                            return new JsonObject().put("all", created);
-                        }))));
+                        .compose(created -> notifier.notify(SummonsNotifier.CREATED, user, created)
+                                .map(names -> new JsonObject().put("all", created).put(WITHOUT_GUARDIAN, names))))));
     }
 
     @Put("/summons/:id")
@@ -94,12 +96,12 @@ public class SummonsController extends ControllerHelper {
     @Trace(Actions.INCIDENT_SUMMONS_UPDATE)
     public void update(HttpServerRequest request) {
         RequestUtils.bodyToJson(request, body -> UserUtils.getUserInfos(eb, request, user -> answer(request, () ->
-                summonsService.update(id(request), SummonsRequest.update(body)).map(updated -> {
+                summonsService.update(id(request), SummonsRequest.update(body)).compose(updated -> {
                     // Seul un changement de date ou de lieu avertit la famille ; corriger le motif, non.
                     if (Boolean.TRUE.equals(updated.getBoolean("moved"))) {
-                        notifier.notify(SummonsNotifier.UPDATED, user, new JsonArray().add(updated));
+                        return notifyOne(SummonsNotifier.UPDATED, user, updated);
                     }
-                    return updated;
+                    return Future.succeededFuture(updated);
                 }))));
     }
 
@@ -115,10 +117,8 @@ public class SummonsController extends ControllerHelper {
             if (target == null) {
                 throw new InvalidSummonsException("L'état demandé est inconnu. Valeurs possibles : PLANNED, HONORED, NOT_HONORED, CANCELLED.");
             }
-            return summonsService.changeState(id(request), target).map(changed -> {
-                if (target == SummonsState.CANCELLED) notifier.notify(SummonsNotifier.CANCELLED, user, new JsonArray().add(changed));
-                return changed;
-            });
+            return summonsService.changeState(id(request), target).compose(changed -> target == SummonsState.CANCELLED
+                    ? notifyOne(SummonsNotifier.CANCELLED, user, changed) : Future.succeededFuture(changed));
         })));
     }
 
@@ -130,6 +130,11 @@ public class SummonsController extends ControllerHelper {
     public void read(HttpServerRequest request) {
         UserUtils.getUserInfos(eb, request, user -> answer(request, () ->
                 summonsService.read(id(request), user.getUserId(), UserType.STUDENT.equals(user.getType()))));
+    }
+
+    /** Avertit la famille puis complète la convocation renvoyée avec « without_guardian » (vide si un responsable est averti). */
+    private Future<JsonObject> notifyOne(String notification, UserInfos user, JsonObject summons) {
+        return notifier.notify(notification, user, new JsonArray().add(summons)).map(names -> summons.put(WITHOUT_GUARDIAN, names));
     }
 
     private static long id(HttpServerRequest request) {
