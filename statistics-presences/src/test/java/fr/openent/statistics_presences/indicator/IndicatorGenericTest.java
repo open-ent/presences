@@ -157,4 +157,15 @@ public class IndicatorGenericTest {
         Mockito.verify(incidents, Mockito.times(1)).getPunishmentsByStudent(Mockito.eq("structureId2"), Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any(),
                 Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any());
     }
+
+    @Test
+    public void withoutNullValuesLetsTheDefaultApply(TestContext ctx) {
+        // Établissement sans réglages enregistrés : la clé est présente, sa valeur est nulle.
+        JsonObject settings = new JsonObject().putNull("event_recovery_method").put("allow_multiple_slots", true);
+
+        JsonObject filled = IndicatorGeneric.withoutNullValues(settings);
+
+        ctx.assertEquals("HOUR", filled.getString("event_recovery_method", "HOUR"));
+        ctx.assertEquals(true, filled.getBoolean("allow_multiple_slots"));
+    }
 }
