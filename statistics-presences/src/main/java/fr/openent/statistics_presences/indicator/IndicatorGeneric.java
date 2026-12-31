@@ -91,7 +91,20 @@ public class IndicatorGeneric {
     public static Future<JsonObject> retrieveSettings(String structureId) {
         Promise<JsonObject> promise = Promise.promise();
         Presences.getInstance().getSettings(structureId, FutureHelper.handlerJsonObject(promise));
-        return promise.future();
+        return promise.future().map(IndicatorGeneric::withoutNullValues);
+    }
+
+    /**
+     * Retire les réglages sans valeur. Un établissement dont les réglages de présences n'ont jamais été enregistrés renvoie
+     * {@code {"event_recovery_method": null}} : sans ce filtre, {@code getString(clé, défaut)} rend null au lieu du défaut.
+     * Exemple : {@code {"event_recovery_method": null}} devient {@code {}}, donc le décompte se fait à l'heure.
+     */
+    static JsonObject withoutNullValues(JsonObject settings) {
+        JsonObject filled = new JsonObject();
+        settings.forEach(entry -> {
+            if (entry.getValue() != null) filled.put(entry.getKey(), entry.getValue());
+        });
+        return filled;
     }
 
     public static Future<JsonObject> retrieveSlotsSettings(String structureId) {
